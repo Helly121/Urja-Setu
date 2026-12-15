@@ -38,16 +38,17 @@ class ElectricityAnomalyModel:
     Standardized client/server model interface.
     Implements parameter extraction, injection, local training and inference.
     """
-    def __init__(self, input_dim: int = 30, lr: float = 0.01, seed: int = 42):
+    def __init__(self, input_dim: int = 30, lr: float = 0.01, seed: int = 42, task: str = "binary"):
         self.input_dim = input_dim
         self.lr = lr
         self.seed = seed
+        self.task = task
         self.rng = np.random.default_rng(seed)
 
         if HAS_TORCH:
             torch.manual_seed(seed)
             self.model = TorchAnomalyModel(input_dim)
-            self.criterion = nn.BCEWithLogitsLoss()
+            self.criterion = nn.MSELoss() if task == "regression" else nn.BCEWithLogitsLoss()
         else:
             # Vectorized 2-layer MLP in NumPy
             limit1 = np.sqrt(6.0 / (input_dim + 64))
@@ -85,6 +86,21 @@ class ElectricityAnomalyModel:
                 if v.shape != self.weights[k].shape:
                     raise ValueError(f"Shape mismatch for {k}: expected {self.weights[k].shape}, got {v.shape}")
                 self.weights[k] = v.copy().astype(np.float32)
+
+    def predict_values(self, X: np.ndarray) -> np.ndarray:
+        """Compute raw continuous model outputs (for regression tasks)."""
+        if HAS_TORCH:
+            self.model.eval()
+            with torch.no_grad():
+                tensor_x = torch.from_numpy(X.astype(np.float32))
+                out = self.model(tensor_x).cpu().numpy()
+            return out.astype(np.float32)
+        z1 = X @ self.weights["w1"] + self.weights["b1"]
+        a1 = np.maximum(0, z1)
+        z2 = a1 @ self.weights["w2"] + self.weights["b2"]
+        a2 = np.maximum(0, z2)
+        z3 = a2 @ self.weights["w3"] + self.weights["b3"]
+        return z3.squeeze(-1).astype(np.float32)
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         """Compute anomaly probabilities P(y=1|X) in [0, 1]."""
@@ -178,13 +194,19 @@ class ElectricityAnomalyModel:
                 z2 = a1 @ self.weights["w2"] + self.weights["b2"]
                 a2 = np.maximum(0, z2)
                 z3 = a2 @ self.weights["w3"] + self.weights["b3"]
-                p = 1.0 / (1.0 + np.exp(-np.clip(z3.squeeze(-1), -15.0, 15.0)))
+                raw_out = z3.squeeze(-1)
 
-                bce = -np.mean(by * np.log(p + 1e-7) + (1.0 - by) * np.log(1.0 - p + 1e-7))
-                total_loss += float(bce)
+                if self.task == "regression":
+                    loss_val = float(np.mean((raw_out - by) ** 2))
+                    total_loss += loss_val
+                    dz3 = (2.0 * (raw_out - by))[:, None] / m
+                else:
+                    p = 1.0 / (1.0 + np.exp(-np.clip(raw_out, -15.0, 15.0)))
+                    bce = -np.mean(by * np.log(p + 1e-7) + (1.0 - by) * np.log(1.0 - p + 1e-7))
+                    total_loss += float(bce)
+                    dz3 = (p - by)[:, None] / m
 
                 # Backward
-                dz3 = (p - by)[:, None] / m
                 dw3 = a2.T @ dz3
                 db3 = np.sum(dz3, axis=0)
 

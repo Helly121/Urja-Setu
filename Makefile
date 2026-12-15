@@ -1,8 +1,8 @@
 PYTHON ?= python
 
-.PHONY: test test-fl test-sensors test-edge test-frontend lint build sim-only run-local export-onnx fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
+.PHONY: test test-fl test-sensors test-edge test-verticals test-frontend lint build sim-only run-local export-onnx bench-all fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
 
-test: test-fl test-sensors test-edge test-frontend
+test: test-fl test-sensors test-edge test-verticals test-frontend
 
 test-fl:
 	$(PYTHON) -m pytest src/fl_pipeline/test_fl.py -v
@@ -13,8 +13,14 @@ test-sensors:
 test-edge:
 	$(PYTHON) -m pytest tests/edge -v
 
+test-verticals:
+	$(PYTHON) -m pytest tests/fl_verticals -v
+
 test-frontend:
 	npm test
+
+bench-all:
+	$(PYTHON) -m src.fl_pipeline.run_all_verticals
 
 lint:
 	npm run lint

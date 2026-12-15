@@ -4,7 +4,7 @@
 
 platform:
   name: UrjaSetu
-  phase: 2
+  phase: 3
   simulation_mode: true
   seed: 42
   schema_version: "1.0.0"
@@ -321,3 +321,90 @@ verticals:
         name: "Wadali Overhead Reservoir"
       - device_id: "WTR-TAPOVAN-02"
         name: "Tapovan Distribution Tank"
+
+phase3:
+  output_path: "src/data/verticalResults.json"
+  seeds: [42, 43, 44, 45, 46]
+  fl_rounds: 20
+  local_epochs: 3
+  batch_size: 32
+  lr: 0.005
+  industrial:
+    samples_per_factory: 260
+    global_test_ratio: 0.20
+    client_val_ratio: 0.20
+    max_rul_hours: 150.0
+    late_warning_alpha: 13.0
+    early_warning_beta: 10.0
+    factories:
+      IND-AMR-TEX01:
+        name: "Amravati MIDC Textile Spinning Unit"
+        machine_type: "motor"
+        load_scale: 1.0
+        noise_scale: 0.025
+        failure_rate: 0.14
+      IND-AMR-COLD02:
+        name: "Nandgaon Peth Cold Storage Facility"
+        machine_type: "pump"
+        load_scale: 1.25
+        noise_scale: 0.035
+        failure_rate: 0.10
+      IND-AMR-PUMP03:
+        name: "MIDC Central Effluent Pump Station"
+        machine_type: "pump"
+        load_scale: 1.15
+        noise_scale: 0.045
+        failure_rate: 0.22
+      IND-AMR-FNDRY04:
+        name: "Badnera Heavy Metal Foundry"
+        machine_type: "cnc"
+        load_scale: 1.45
+        noise_scale: 0.060
+        failure_rate: 0.26
+      IND-AMR-AGRO05:
+        name: "Amravati Cotton Ginning & Oil Mill"
+        machine_type: "motor"
+        load_scale: 0.85
+        noise_scale: 0.030
+        failure_rate: 0.18
+  civic:
+    horizon_minutes: 15
+    samples_per_cluster: 240
+    global_test_ratio: 0.20
+    client_val_ratio: 0.20
+    clusters:
+      CIV-CORE:
+        name: "Central Commercial (Rajkamal / Irwin / Jaistambh)"
+        demand_scale: 1.25
+      CIV-NORTH:
+        name: "Northern Residential (Panchavati / Gadge Nagar / Shegaon)"
+        demand_scale: 0.95
+      CIV-SOUTH:
+        name: "Transit Corridor (Camp / Badnera Crossing)"
+        demand_scale: 1.10
+    webster:
+      cycle_seconds: 90.0
+      lost_time_s: 12.0
+      min_green_s: 15.0
+      max_green_s: 60.0
+      fixed_ns_green_s: 39.0
+      saturation_flow_veh_per_hr: 1800.0
+      sim_hours: 24
+    streetlight:
+      dimmed_power_ratio: 0.45
+      low_traffic_threshold_veh_per_lane: 16.0
+      night_hours: [19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5]
+      corridor_count: 2
+    water_pump:
+      peak_tariff_hours: [9, 10, 11, 18, 19, 20, 21]
+      peak_tariff_inr_per_kwh: 9.5
+      offpeak_tariff_inr_per_kwh: 5.2
+      pump_power_kw: 45.0
+      pump_flow_lpm: 900.0
+      min_tank_pct: 35.0
+      max_tank_pct: 90.0
+      initial_tank_pct: 60.0
+  energy:
+    feeder_count: 12
+    top_k_fractions: [0.10, 0.15]
+    forecast_epochs: 20

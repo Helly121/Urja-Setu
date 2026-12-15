@@ -48,6 +48,39 @@ def compute_binary_metrics(y_true: np.ndarray, y_prob: np.ndarray, threshold: fl
     }
 
 
+def compute_regression_metrics(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    *,
+    late_alpha: float = 13.0,
+    early_beta: float = 10.0,
+) -> Dict[str, float]:
+    """
+    Compute regression metrics: MAE, RMSE, and asymmetric late-warning penalty.
+    Late predictions (y_pred > y_true, over-estimating remaining life) are penalized
+    more heavily than early warnings (PHM08 asymmetric scoring convention).
+    """
+    yt = np.asarray(y_true, dtype=np.float64)
+    yp = np.asarray(y_pred, dtype=np.float64)
+    diff = yp - yt
+    mae = float(np.mean(np.abs(diff)))
+    rmse = float(np.sqrt(np.mean(diff ** 2)))
+
+    late_mask = diff > 0.0
+    # Asymmetric exponential penalty (clipped exponent for numerical stability)
+    penalties = np.where(
+        late_mask,
+        np.exp(np.clip(diff / max(late_alpha, 1e-3), 0.0, 6.0)) - 1.0,
+        0.5 * (np.exp(np.clip(-diff / max(early_beta, 1e-3), 0.0, 6.0)) - 1.0),
+    )
+    return {
+        "mae": mae,
+        "rmse": rmse,
+        "asymmetric_late_penalty": float(np.mean(penalties)),
+        "late_warning_rate": float(np.mean(late_mask)),
+    }
+
+
 class DiscomClient:
     """
     Simulated DISCOM Edge Node Client.
@@ -63,16 +96,18 @@ class DiscomClient:
         input_dim: int = 30,
         lr: float = 0.005,
         seed: int = 42,
+        task: str = "binary",
     ):
         self.client_id = client_id
         self.region_name = region_name
         self.profile_type = profile_type
+        self.task = task
         self.train_X = train_data["X"]
         self.train_y = train_data["y"]
         self.val_X = val_data["X"]
         self.val_y = val_data["y"]
         self.n_samples = len(self.train_X)
-        self.model = ElectricityAnomalyModel(input_dim=input_dim, lr=lr, seed=seed)
+        self.model = ElectricityAnomalyModel(input_dim=input_dim, lr=lr, seed=seed, task=task)
 
     def train_round(
         self,
@@ -130,16 +165,25 @@ class DiscomClient:
         }
 
         # Local validation evaluation
-        val_probs = self.model.predict_proba(self.val_X)
-        val_metrics = compute_binary_metrics(self.val_y, val_probs)
+        if self.task == "regression":
+            val_preds = self.model.predict_values(self.val_X)
+            val_reg = compute_regression_metrics(self.val_y, val_preds)
+            val_f1_or_neg_mae = -val_reg["mae"]
+            val_roc_or_rmse = val_reg["rmse"]
+        else:
+            val_probs = self.model.predict_proba(self.val_X)
+            val_metrics = compute_binary_metrics(self.val_y, val_probs)
+            val_f1_or_neg_mae = val_metrics["f1_score"]
+            val_roc_or_rmse = val_metrics["roc_auc"]
 
         metadata = {
             "client_id": self.client_id,
             "region_name": self.region_name,
             "sample_count": self.n_samples,
             "train_loss": float(np.mean(losses)),
-            "val_f1": val_metrics["f1_score"],
-            "val_roc_auc": val_metrics["roc_auc"],
+            "val_f1": val_f1_or_neg_mae if self.task == "binary" else 0.0,
+            "val_roc_auc": val_roc_or_rmse if self.task == "binary" else 0.0,
+            "val_mae": -val_f1_or_neg_mae if self.task == "regression" else None,
             "raw_l2_norm": l2_norm,
             "clipped": l2_norm > l2_clip_norm if l2_clip_norm > 0 else False,
             "clip_factor": float(clip_factor),
@@ -150,5 +194,8 @@ class DiscomClient:
     def evaluate(self, weights: Dict[str, np.ndarray]) -> Dict[str, float]:
         """Evaluate specified weights on the client's local validation set."""
         self.model.set_weights(weights)
+        if self.task == "regression":
+            preds = self.model.predict_values(self.val_X)
+            return compute_regression_metrics(self.val_y, preds)
         probs = self.model.predict_proba(self.val_X)
         return compute_binary_metrics(self.val_y, probs)

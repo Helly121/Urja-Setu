@@ -244,6 +244,86 @@ class VerticalsConfig(BaseModel):
     civic: CivicVerticalConfig
 
 
+class Phase3FactoryProfileConfig(BaseModel):
+    name: str
+    machine_type: str
+    load_scale: float
+    noise_scale: float
+    failure_rate: float
+
+
+class Phase3IndustrialConfig(BaseModel):
+    samples_per_factory: int
+    global_test_ratio: float
+    client_val_ratio: float
+    max_rul_hours: float
+    late_warning_alpha: float
+    early_warning_beta: float
+    factories: dict[str, Phase3FactoryProfileConfig]
+
+
+class Phase3CivicClusterConfig(BaseModel):
+    name: str
+    demand_scale: float
+
+
+class Phase3WebsterConfig(BaseModel):
+    cycle_seconds: float
+    lost_time_s: float
+    min_green_s: float
+    max_green_s: float
+    fixed_ns_green_s: float
+    saturation_flow_veh_per_hr: float
+    sim_hours: int
+
+
+class Phase3StreetlightConfig(BaseModel):
+    dimmed_power_ratio: float
+    low_traffic_threshold_veh_per_lane: float
+    night_hours: list[int]
+    corridor_count: int
+
+
+class Phase3WaterPumpConfig(BaseModel):
+    peak_tariff_hours: list[int]
+    peak_tariff_inr_per_kwh: float
+    offpeak_tariff_inr_per_kwh: float
+    pump_power_kw: float
+    pump_flow_lpm: float
+    min_tank_pct: float
+    max_tank_pct: float
+    initial_tank_pct: float
+
+
+class Phase3CivicConfig(BaseModel):
+    horizon_minutes: int
+    samples_per_cluster: int
+    global_test_ratio: float
+    client_val_ratio: float
+    clusters: dict[str, Phase3CivicClusterConfig]
+    webster: Phase3WebsterConfig
+    streetlight: Phase3StreetlightConfig
+    water_pump: Phase3WaterPumpConfig
+
+
+class Phase3EnergyConfig(BaseModel):
+    feeder_count: int
+    top_k_fractions: list[float]
+    forecast_epochs: int
+
+
+class Phase3Config(BaseModel):
+    output_path: str
+    seeds: list[int]
+    fl_rounds: int
+    local_epochs: int
+    batch_size: int
+    lr: float
+    industrial: Phase3IndustrialConfig
+    civic: Phase3CivicConfig
+    energy: Phase3EnergyConfig
+
+
 class PlatformConfig(BaseModel):
     platform: PlatformMetaConfig
     ports: PortsConfig
@@ -251,6 +331,7 @@ class PlatformConfig(BaseModel):
     edge: EdgeConfig
     differential_privacy: DifferentialPrivacyConfig
     verticals: VerticalsConfig
+    phase3: Phase3Config
     raw: dict[str, Any] = Field(default_factory=dict, exclude=True)
 
 

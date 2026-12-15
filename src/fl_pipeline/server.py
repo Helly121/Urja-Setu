@@ -6,7 +6,7 @@ Implements sample-weighted parameter aggregation, DP noise injection, round trac
 from typing import Dict, List, Any, Optional, Tuple
 import numpy as np
 from .models import ElectricityAnomalyModel
-from .client import DiscomClient, compute_binary_metrics
+from .client import DiscomClient, compute_binary_metrics, compute_regression_metrics
 
 
 class FederatedServer:
@@ -20,15 +20,17 @@ class FederatedServer:
         global_test_data: Dict[str, np.ndarray],
         input_dim: int = 30,
         seed: int = 42,
+        task: str = "binary",
     ):
         self.clients = {c.client_id: c for c in clients}
         self.test_X = global_test_data["X"]
         self.test_y = global_test_data["y"]
         self.input_dim = input_dim
+        self.task = task
         self.rng = np.random.default_rng(seed)
 
         # Initialize global model
-        self.global_model = ElectricityAnomalyModel(input_dim=input_dim, seed=seed)
+        self.global_model = ElectricityAnomalyModel(input_dim=input_dim, seed=seed, task=task)
         self.global_weights = self.global_model.get_weights()
         self.round_history: List[Dict[str, Any]] = []
 
@@ -82,6 +84,13 @@ class FederatedServer:
     def evaluate_global(self, weights: Dict[str, np.ndarray]) -> Dict[str, Any]:
         """Evaluate specified weights on the held-out global test set."""
         self.global_model.set_weights(weights)
+        if self.task == "regression":
+            preds = self.global_model.predict_values(self.test_X)
+            test_mse = float(np.mean((preds - self.test_y) ** 2))
+            metrics = compute_regression_metrics(self.test_y, preds)
+            metrics["test_loss"] = test_mse
+            return metrics
+
         test_probs = self.global_model.predict_proba(self.test_X)
 
         # Cross-entropy loss on test set
@@ -149,29 +158,47 @@ class FederatedServer:
             dp_epsilon = float(np.sqrt(2.0 * np.log(1.25 / 1e-5)) * (round_num / (dp_sigma * np.sqrt(len(client_ids)) + 1e-5)))
             dp_epsilon = float(min(10.0, dp_epsilon))
 
-        round_record = {
-            "round": round_num,
-            "participating_clients": client_ids,
-            "client_count": len(client_ids),
-            "algorithm": "FedProx" if mu > 0.0 else "FedAvg",
-            "mu": mu,
-            "dp_sigma": dp_sigma,
-            "l2_clip_norm": l2_clip_norm,
-            "estimated_dp_epsilon": dp_epsilon,
-            "client_reports": client_metadata,
-            "test_loss": eval_metrics["test_loss"],
-            "test_accuracy": eval_metrics["accuracy"],
-            "test_precision": eval_metrics["precision"],
-            "test_recall": eval_metrics["recall"],
-            "test_f1": eval_metrics["f1_score"],
-            "test_roc_auc": eval_metrics["roc_auc"],
-            "confusion_matrix": {
-                "tp": eval_metrics["tp"],
-                "fp": eval_metrics["fp"],
-                "fn": eval_metrics["fn"],
-                "tn": eval_metrics["tn"],
-            },
-        }
+        if self.task == "regression":
+            round_record = {
+                "round": round_num,
+                "participating_clients": client_ids,
+                "client_count": len(client_ids),
+                "algorithm": "FedProx" if mu > 0.0 else "FedAvg",
+                "mu": mu,
+                "dp_sigma": dp_sigma,
+                "l2_clip_norm": l2_clip_norm,
+                "estimated_dp_epsilon": dp_epsilon,
+                "client_reports": client_metadata,
+                "test_loss": eval_metrics["test_loss"],
+                "test_mae": eval_metrics["mae"],
+                "test_rmse": eval_metrics["rmse"],
+                "test_asymmetric_late_penalty": eval_metrics["asymmetric_late_penalty"],
+                "test_late_warning_rate": eval_metrics["late_warning_rate"],
+            }
+        else:
+            round_record = {
+                "round": round_num,
+                "participating_clients": client_ids,
+                "client_count": len(client_ids),
+                "algorithm": "FedProx" if mu > 0.0 else "FedAvg",
+                "mu": mu,
+                "dp_sigma": dp_sigma,
+                "l2_clip_norm": l2_clip_norm,
+                "estimated_dp_epsilon": dp_epsilon,
+                "client_reports": client_metadata,
+                "test_loss": eval_metrics["test_loss"],
+                "test_accuracy": eval_metrics["accuracy"],
+                "test_precision": eval_metrics["precision"],
+                "test_recall": eval_metrics["recall"],
+                "test_f1": eval_metrics["f1_score"],
+                "test_roc_auc": eval_metrics["roc_auc"],
+                "confusion_matrix": {
+                    "tp": eval_metrics["tp"],
+                    "fp": eval_metrics["fp"],
+                    "fn": eval_metrics["fn"],
+                    "tn": eval_metrics["tn"],
+                },
+            }
 
         self.round_history.append(round_record)
         return round_record
