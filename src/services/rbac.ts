@@ -15,20 +15,24 @@ export interface DemoAccountPreset {
 export const DEMO_ACCOUNTS: DemoAccountPreset[] = [
   {
     username: 'admin',
-    password: 'urjasetu-platform-admin',
+    password: 'admin',
     role: 'platform_admin',
     label: 'Platform Admin',
-    scopeSummary: 'All verticals, FL control, security audit & governance',
-    defaultVertical: 'all',
+    scopeSummary: 'Full access: Energy, Industrial MIDC, Smart City, FL & Security',
+    defaultVertical: 'energy',
     allowedVerticals: ['*'],
     allowedNodes: ['*'],
   },
+];
+
+export const ALL_ROLE_ACCOUNTS: DemoAccountPreset[] = [
+  ...DEMO_ACCOUNTS,
   {
     username: 'utility_admin',
-    password: 'urjasetu-utility-admin',
+    password: 'admin',
     role: 'utility_admin',
-    label: 'Utility Admin',
-    scopeSummary: 'Energy grid, theft investigations & Energy FL orchestration',
+    label: 'Utility & Operations Admin',
+    scopeSummary: 'Energy grid, theft investigations, decisions & Energy FL control',
     defaultVertical: 'energy',
     allowedVerticals: ['energy'],
     allowedNodes: ['*'],

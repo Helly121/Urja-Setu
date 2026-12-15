@@ -71,7 +71,7 @@ def run_scale_benchmark(
         with TestClient(app) as client:
             tok = client.post(
                 "/auth/login",
-                json={"username": "admin", "password": "urjasetu-platform-admin"},
+                json={"username": "admin", "password": "admin"},
             ).json()["access_token"]
             hdr = {"Authorization": f"Bearer {tok}"}
 

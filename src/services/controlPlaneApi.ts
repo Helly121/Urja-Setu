@@ -11,7 +11,7 @@ import type {
   PrivacyLedgerVertical,
   Vertical,
 } from '../types/platform';
-import { DEMO_ACCOUNTS } from './rbac';
+import { ALL_ROLE_ACCOUNTS } from './rbac';
 import {
   ATTACK_RESULTS,
   REPLAY_ALERTS,
@@ -77,7 +77,7 @@ export async function loginToControlPlane(
     if (err instanceof Error && err.message.startsWith('Authentication failed (401)')) {
       throw err;
     }
-    const preset = DEMO_ACCOUNTS.find((a) => a.username === username);
+    const preset = ALL_ROLE_ACCOUNTS.find((a) => a.username === username);
     if (!preset || preset.password !== password) {
       throw err instanceof Error ? err : new Error('Control plane unreachable and credentials unknown');
     }

@@ -7,6 +7,7 @@ import {
   canControlFlForVertical,
   filterItemsBySession,
   getDefaultRouteForRoleAndVertical,
+  ALL_ROLE_ACCOUNTS,
   DEMO_ACCOUNTS,
 } from '../src/services/rbac.ts';
 import {
@@ -91,7 +92,10 @@ describe('Phase 7 Replay-Mode Fallback & Decision Approval Flow', () => {
       throw new Error('connect ECONNREFUSED 127.0.0.1:8000');
     };
 
-    const texPreset = DEMO_ACCOUNTS.find((a) => a.username === 'operator_tex');
+    assert.equal(DEMO_ACCOUNTS.length, 1);
+    assert.equal(DEMO_ACCOUNTS[0].username, 'admin');
+    assert.equal(DEMO_ACCOUNTS[0].password, 'admin');
+    const texPreset = ALL_ROLE_ACCOUNTS.find((a) => a.username === 'operator_tex');
     const session = await loginToControlPlane(
       texPreset.username,
       texPreset.password,

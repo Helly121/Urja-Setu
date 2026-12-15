@@ -488,7 +488,7 @@ phase6:
         allowed_verticals: ["industrial"]
         allowed_nodes: ["IND-AMR-COLD02"]
       - username: "utility_admin"
-        password: "urjasetu-utility-admin"
+        password: "admin"
         role: "utility_admin"
         allowed_verticals: ["energy"]
         allowed_nodes: ["*"]
@@ -503,7 +503,7 @@ phase6:
         allowed_verticals: []
         allowed_nodes: []
       - username: "admin"
-        password: "urjasetu-platform-admin"
+        password: "admin"
         role: "platform_admin"
         allowed_verticals: ["*"]
         allowed_nodes: ["*"]

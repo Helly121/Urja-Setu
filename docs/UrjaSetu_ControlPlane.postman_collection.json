@@ -63,12 +63,12 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"urjasetu-platform-admin\"\n}"
+          "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin\"\n}"
         }
       }
     },
     {
-      "name": "Login (Industry Operator - IND-AMR-TEX01)",
+      "name": "Login (Utility Admin - Energy)",
       "request": {
         "method": "POST",
         "header": [
@@ -89,7 +89,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"username\": \"operator_tex\",\n  \"password\": \"urjasetu-tex-op\"\n}"
+          "raw": "{\n  \"username\": \"utility_admin\",\n  \"password\": \"admin\"\n}"
         }
       }
     },

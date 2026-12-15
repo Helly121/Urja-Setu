@@ -91,7 +91,7 @@ def run_scripted_scenario(*, mode: str = "2min", fast: bool = False) -> dict[str
             with TestClient(app) as client:
                 admin_tok = client.post(
                     "/auth/login",
-                    json={"username": "admin", "password": "urjasetu-platform-admin"},
+                    json={"username": "admin", "password": "admin"},
                 ).json()["access_token"]
                 hdr = {"Authorization": f"Bearer {admin_tok}"}
 

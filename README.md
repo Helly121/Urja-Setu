@@ -110,8 +110,8 @@ make scale-test             # 50-node ONNX + API + X25519 SecAgg benchmark
 
 | Username | Password | Role | Permitted Scope |
 |---|---|---|---|
-| `admin` | `urjasetu-platform-admin` | `platform_admin` | Full governance across all verticals, FL, & security |
-| `utility_admin` | `urjasetu-utility-admin` | `utility_admin` | Energy grid, theft cases, Energy FL orchestration |
+| `admin` | `admin` | `platform_admin` | Full governance across all verticals, FL, & security |
+| `utility_admin` | `admin` | `utility_admin` | Energy grid, theft cases, Energy FL orchestration |
 | `operator_tex` | `urjasetu-tex-op` | `industry_operator` | Factory `IND-AMR-TEX01` machines, RUL & work orders |
 | `civic_officer` | `urjasetu-civic-auth` | `civic_authority` | Amravati junctions, Webster signals, streetlights & water |
 | `auditor` | `urjasetu-auditor` | `auditor` | Read-only privacy ledger, audit log, attack results, benchmarks |

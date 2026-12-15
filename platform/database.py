@@ -243,6 +243,12 @@ class ControlPlaneStore:
                             disabled=False,
                         )
                     )
+                else:
+                    if not verify_password(u.password, existing.password_hash):
+                        existing.password_hash = hash_password(u.password)
+                    existing.role = u.role
+                    existing.allowed_verticals_json = json.dumps(u.allowed_verticals)
+                    existing.allowed_nodes_json = json.dumps(u.allowed_nodes)
             db.commit()
 
     def get_user(self, username: str) -> UserRow | None:

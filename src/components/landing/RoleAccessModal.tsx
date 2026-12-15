@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Shield, Factory, Zap, Building2, Eye, X, ArrowRight } from 'lucide-react';
+import { Lock, Factory, Zap, X, ArrowRight } from 'lucide-react';
 import { DEMO_ACCOUNTS, type DemoAccountPreset } from '../../services/rbac';
 import { loginToControlPlane } from '../../services/controlPlaneApi';
 import type { AuthSession, Vertical } from '../../types/platform';
@@ -10,11 +10,9 @@ interface RoleAccessModalProps {
   onAuthenticated: (session: AuthSession) => void;
 }
 
-const VERTICAL_OPTIONS: Array<{ id: Vertical | 'all'; label: string; icon: React.FC<{ className?: string }> }> = [
+const VERTICAL_OPTIONS: Array<{ id: Vertical; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: 'energy', label: 'Energy Grid', icon: Zap },
   { id: 'industrial', label: 'Industrial IIoT', icon: Factory },
-  { id: 'civic', label: 'Smart City', icon: Building2 },
-  { id: 'all', label: 'All / Governance', icon: Shield },
 ];
 
 export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
@@ -22,7 +20,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
   onClose,
   onAuthenticated,
 }) => {
-  const [selectedVertical, setSelectedVertical] = useState<Vertical | 'all'>('energy');
+  const [selectedVertical, setSelectedVertical] = useState<Vertical>('energy');
   const [selectedPreset, setSelectedPreset] = useState<DemoAccountPreset>(DEMO_ACCOUNTS[0]);
   const [username, setUsername] = useState<string>(DEMO_ACCOUNTS[0].username);
   const [password, setPassword] = useState<string>(DEMO_ACCOUNTS[0].password);
@@ -35,7 +33,6 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
     setSelectedPreset(preset);
     setUsername(preset.username);
     setPassword(preset.password);
-    setSelectedVertical(preset.defaultVertical);
     setErrorMsg(null);
   };
 
@@ -60,18 +57,13 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
       aria-modal="true"
       aria-labelledby="role-access-title"
     >
-      <div className="w-full max-w-2xl rounded-xl border border-[#1E3A5F] bg-[#07111F] text-slate-100 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#14243A] bg-[#060E1A]">
+      <div className="w-full max-w-xl rounded-xl border border-[#1E3A5F] bg-[#07111F] text-slate-100 shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#14243A] bg-[#060E1A]">
           <div className="flex items-center gap-2.5">
             <Lock className="w-4 h-4 text-[#38BDF8]" />
-            <div>
-              <h2 id="role-access-title" className="text-sm font-display font-semibold text-white">
-                Select Vertical & Role Access
-              </h2>
-              <p className="text-[11px] font-mono text-slate-400">
-                Backed by Phase 6 JWT RBAC (falls back to Replay Mode if API offline)
-              </p>
-            </div>
+            <h2 id="role-access-title" className="text-base font-display font-semibold text-white">
+              Login Window
+            </h2>
           </div>
           <button
             type="button"
@@ -83,13 +75,13 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {/* Vertical Picker */}
           <div>
             <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
               1. Target Domain Vertical
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {VERTICAL_OPTIONS.map((v) => {
                 const Icon = v.icon;
                 const active = selectedVertical === v.id;
@@ -117,7 +109,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
             <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
               2. Operator / Authority Role
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2">
               {DEMO_ACCOUNTS.map((acct) => {
                 const active = selectedPreset.username === acct.username;
                 return (
@@ -125,7 +117,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
                     key={acct.username}
                     type="button"
                     onClick={() => handleSelectPreset(acct)}
-                    className={`text-left p-2.5 rounded-lg border transition-all ${
+                    className={`text-left px-3 py-2.5 rounded-lg border transition-all ${
                       active
                         ? 'bg-[#0D233D] border-[#B8FF65]/60 text-white'
                         : 'bg-[#091526] border-[#14263E] text-slate-300 hover:border-[#244269]'
@@ -137,7 +129,6 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
                         {acct.role}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">{acct.scopeSummary}</p>
                   </button>
                 );
               })}
@@ -174,11 +165,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2 border-t border-[#14243A]">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
-              <Eye className="w-3.5 h-3.5 text-[#B8FF65]" />
-              <span>Simulated Edge AI Fabric • Zero Raw Telemetry</span>
-            </div>
+          <div className="flex items-center justify-end pt-2 border-t border-[#14243A]">
             <button
               type="submit"
               disabled={isSubmitting}

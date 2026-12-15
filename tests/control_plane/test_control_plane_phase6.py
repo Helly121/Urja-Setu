@@ -91,9 +91,9 @@ def test_rbac_tenant_isolation_across_all_roles(tmp_path: Path) -> None:
         # Unauthenticated requests rejected
         assert client.get("/fleet/status").status_code == 401
 
-        tok_admin = _login(client, "admin", "urjasetu-platform-admin")
+        tok_admin = _login(client, "admin", "admin")
         tok_tex = _login(client, "operator_tex", "urjasetu-tex-op")
-        tok_utility = _login(client, "utility_admin", "urjasetu-utility-admin")
+        tok_utility = _login(client, "utility_admin", "admin")
         tok_civic = _login(client, "civic_officer", "urjasetu-civic-auth")
         tok_auditor = _login(client, "auditor", "urjasetu-auditor")
 
@@ -199,7 +199,7 @@ def test_websocket_rbac_isolation(tmp_path: Path) -> None:
     cfg = load_platform_config()
     app = app_mod.create_control_plane_app(config=cfg, db_path=tmp_path / "ws.db", enable_mqtt=False)
     with TestClient(app) as client:
-        tok_admin = _login(client, "admin", "urjasetu-platform-admin")
+        tok_admin = _login(client, "admin", "admin")
         tok_tex = _login(client, "operator_tex", "urjasetu-tex-op")
 
         # Missing token closes WebSocket
@@ -493,7 +493,7 @@ def test_mqtt_actuator_routing_and_energy_theft_case_workflow(tmp_path: Path) ->
     app.state.decisions.dispatcher.attach_mqtt(_FakeMqttClient())  # type: ignore[arg-type]
 
     with TestClient(app) as client:
-        tok_util = _login(client, "utility_admin", "urjasetu-utility-admin")
+        tok_util = _login(client, "utility_admin", "admin")
         res = client.post(
             "/ingest/edge-output",
             json=_make_edge_out(

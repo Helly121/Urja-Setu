@@ -67,14 +67,14 @@ def build_postman_collection(base_url: str, version: str) -> dict:
                 "Login (Platform Admin)",
                 "POST",
                 "/auth/login",
-                {"username": "admin", "password": "urjasetu-platform-admin"},
+                {"username": "admin", "password": "admin"},
                 auth=False,
             ),
             _req(
-                "Login (Industry Operator - IND-AMR-TEX01)",
+                "Login (Utility Admin - Energy)",
                 "POST",
                 "/auth/login",
-                {"username": "operator_tex", "password": "urjasetu-tex-op"},
+                {"username": "utility_admin", "password": "admin"},
                 auth=False,
             ),
             _req("Current User", "GET", "/auth/me"),
@@ -119,7 +119,7 @@ set -euo pipefail
 BASE="{base_url}"
 
 # 1. Authenticate as platform_admin (or operator_tex / utility_admin / civic_officer / auditor)
-TOKEN=$(http --body POST "$BASE/auth/login" username=admin password=urjasetu-platform-admin | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+TOKEN=$(http --body POST "$BASE/auth/login" username=admin password=admin | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
 
 # 2. Fleet health, alerts, decisions & KPIs
 http GET "$BASE/fleet/status" "Authorization:Bearer $TOKEN"

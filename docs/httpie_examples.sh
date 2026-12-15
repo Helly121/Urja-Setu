@@ -4,7 +4,7 @@ set -euo pipefail
 BASE="http://127.0.0.1:8000"
 
 # 1. Authenticate as platform_admin (or operator_tex / utility_admin / civic_officer / auditor)
-TOKEN=$(http --body POST "$BASE/auth/login" username=admin password=urjasetu-platform-admin | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+TOKEN=$(http --body POST "$BASE/auth/login" username=admin password=admin | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
 
 # 2. Fleet health, alerts, decisions & KPIs
 http GET "$BASE/fleet/status" "Authorization:Bearer $TOKEN"
