@@ -376,6 +376,20 @@ export function useAmravatiData(
     };
   }, [ledgers, scenario.vertical, cycle.epsilonSpent, cycle.step]);
 
+  const kpiStrip = useMemo(() => {
+    const activeLedger = liveLedgers[scenario.vertical] ?? REPLAY_LEDGER[scenario.vertical];
+    const localCutAlerts = Object.values(localAlertsCount).reduce((acc, n) => acc + n, 0);
+    const activeCycleAlert = cycle.step >= 2 ? 1 : 0;
+    return {
+      rawBytesSentOffSite: 0,
+      detectionLatencyMs: cycle.step >= 2 ? scenario.detectLatencyMs : kpis.mean_detection_latency_ms,
+      epsilonSpent: activeLedger?.epsilon_spent ?? cycle.epsilonSpent,
+      epsilonBudget: activeLedger?.budget_threshold ?? 80,
+      alertsRaised: (kpis.alerts_triggered ?? 0) + activeCycleAlert + localCutAlerts,
+      decisionsPending: decisions.filter((d) => d.status === 'proposed').length,
+    };
+  }, [liveLedgers, scenario, cycle.step, cycle.epsilonSpent, kpis.mean_detection_latency_ms, kpis.alerts_triggered, localAlertsCount, decisions]);
+
   return {
     cycle,
     scenario,
@@ -397,6 +411,7 @@ export function useAmravatiData(
     sitesWithRuntime,
     decisions,
     kpis,
+    kpiStrip,
     ledgers: liveLedgers,
     auditIntegrity,
     attackResults: ATTACK_RESULTS,

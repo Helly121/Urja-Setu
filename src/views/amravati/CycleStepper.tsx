@@ -1,8 +1,8 @@
-import React from 'react';
-import { Check, Lock, RotateCcw } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, ChevronDown, ChevronUp, Lock, RotateCcw } from 'lucide-react';
 import type { AuthSession, ImpactKpiSummary } from '../../types/platform';
 import { canApproveOrExecuteDecision } from '../../services/rbac';
-import { CYCLE_STEPS, type CycleStepMeta, type ScenarioSpec } from './amravatiSites';
+import { CYCLE_STEPS, type CycleStepMeta, type ScenarioEvidence24h, type ScenarioSpec } from './amravatiSites';
 import type { CycleState } from './useAmravatiData';
 import styles from './Amravati.module.css';
 
@@ -16,6 +16,109 @@ interface CycleStepperProps {
   onRestart: () => void;
 }
 
+const EvidenceChart24h: React.FC<{ evidence: ScenarioEvidence24h; highlightAnomaly: boolean }> = ({
+  evidence,
+  highlightAnomaly,
+}) => {
+  const w = 320;
+  const h = 92;
+  const padL = 26;
+  const padR = 8;
+  const padT = 12;
+  const padB = 18;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const allVals = [...evidence.baseline, ...evidence.observed];
+  const minVal = Math.min(...allVals, 0);
+  const maxVal = Math.max(...allVals, 1) * 1.08;
+  const span = Math.max(maxVal - minVal, 0.1);
+
+  const xAt = (hr: number) => padL + (hr / 23) * plotW;
+  const yAt = (v: number) => padT + plotH - ((v - minVal) / span) * plotH;
+
+  const baselinePts = evidence.baseline.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(' ');
+  const observedPts = evidence.observed.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(' ');
+
+  const winX = xAt(evidence.anomalyStartHour);
+  const winW = Math.max(8, xAt(evidence.anomalyEndHour) - winX);
+
+  return (
+    <div className="rounded-lg bg-[#040912] border border-[#12243B] p-2 space-y-1">
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="text-slate-200 font-medium truncate">{evidence.metricTitle}</span>
+        <span className={`${styles.mono} text-[10px] text-slate-400 shrink-0`}>
+          00h–23h ({evidence.unit})
+        </span>
+      </div>
+
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[84px]" role="img" aria-label={evidence.metricTitle}>
+        {/* Horizontal gridlines */}
+        {[0.25, 0.5, 0.75].map((frac) => {
+          const y = padT + plotH * frac;
+          return <line key={frac} x1={padL} y1={y} x2={w - padR} y2={y} stroke="#102033" strokeWidth="1" />;
+        })}
+
+        {/* Anomalous window shading */}
+        <rect
+          x={winX}
+          y={padT}
+          width={winW}
+          height={plotH}
+          fill={highlightAnomaly ? 'rgba(245, 158, 11, 0.22)' : 'rgba(245, 158, 11, 0.11)'}
+          stroke={highlightAnomaly ? '#F59E0B' : 'none'}
+          strokeDasharray="2 2"
+          strokeWidth="0.8"
+        />
+
+        {/* Baseline polyline */}
+        <polyline
+          fill="none"
+          stroke="#64748B"
+          strokeWidth="1.4"
+          strokeDasharray="3 3"
+          points={baselinePts}
+        />
+
+        {/* Observed polyline */}
+        <polyline fill="none" stroke="#F59E0B" strokeWidth="1.9" points={observedPts} />
+
+        {/* Y-axis min/max & X-axis labels */}
+        <text x={padL - 4} y={padT + 6} textAnchor="end" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+          {maxVal.toFixed(0)}
+        </text>
+        <text x={padL - 4} y={padT + plotH} textAnchor="end" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+          {minVal.toFixed(0)}
+        </text>
+        <text x={padL} y={h - 4} fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+          00:00
+        </text>
+        <text x={xAt(12)} y={h - 4} textAnchor="middle" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+          12:00
+        </text>
+        <text x={w - padR} y={h - 4} textAnchor="end" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+          23:00
+        </text>
+      </svg>
+
+      <div className="flex items-center justify-between text-[10px] text-slate-400">
+        <span className="inline-flex items-center gap-3">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-3 border-t border-dashed border-slate-400" /> Baseline
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-3 border-t-2 border-[#F59E0B]" /> Affected site
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]/25 border border-[#F59E0B]/60" /> Anomaly window
+          </span>
+        </span>
+        <span>Simulated</span>
+      </div>
+    </div>
+  );
+};
+
 export const CycleStepper: React.FC<CycleStepperProps> = ({
   cycle,
   scenario,
@@ -25,6 +128,7 @@ export const CycleStepper: React.FC<CycleStepperProps> = ({
   onApproveAndAct,
   onRestart,
 }) => {
+  const [showPayload, setShowPayload] = useState<boolean>(false);
   const canApprove = canApproveOrExecuteDecision(session, scenario.vertical, scenario.targetSiteId);
 
   const wirePreview = (() => {
@@ -87,27 +191,43 @@ export const CycleStepper: React.FC<CycleStepperProps> = ({
   })();
 
   return (
-    <div className="h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-3.5 flex flex-col justify-between gap-2.5 overflow-y-auto">
-      {/* 7-Step Compact Rail */}
-      <div className="grid grid-cols-7 gap-1 shrink-0">
-        {CYCLE_STEPS.map((st) => {
-          const active = st.step === cycle.step;
-          const done = st.step < cycle.step || (st.step === 6 && cycle.actedInCycle);
-          return (
-            <div
-              key={st.step}
-              className={`${styles.mono} px-1 py-1 rounded text-center text-[10px] border transition-colors ${
-                active
-                  ? 'bg-[#0D233D] border-[#14B8A6] text-white font-bold'
-                  : done
-                    ? 'bg-[#091828] border-[#1B3A5C] text-[#14B8A6]'
-                    : 'bg-[#050C16] border-[#12243B] text-slate-400'
-              }`}
-            >
-              {st.step}. {st.shortTitle.split(' ')[0]}
-            </div>
-          );
-        })}
+    <div className="h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-3 flex flex-col justify-between gap-2 overflow-y-auto">
+      {/* B3: 7-Step Horizontal Progress Rail with Numbered Icons & Checkmarks */}
+      <div className="relative pt-0.5 pb-1 shrink-0">
+        <div className="absolute left-[7%] right-[7%] top-3.5 h-[2px] bg-[#162C4A]" aria-hidden="true">
+          <div
+            className="h-full bg-[#14B8A6] transition-all duration-300"
+            style={{ width: `${((cycle.step - 1) / 6) * 100}%` }}
+          />
+        </div>
+        <div className="relative grid grid-cols-7 gap-0.5">
+          {CYCLE_STEPS.map((st) => {
+            const active = st.step === cycle.step;
+            const done = st.step < cycle.step || (st.step === 6 && cycle.actedInCycle && cycle.step !== 6);
+            return (
+              <div key={st.step} className="flex flex-col items-center gap-1 min-w-0">
+                <span
+                  className={`${styles.mono} w-6 h-6 rounded-full flex items-center justify-center text-[11px] border transition-colors ${
+                    active
+                      ? 'bg-[#0D233D] border-[#14B8A6] ring-2 ring-[#14B8A6]/35 text-white font-bold'
+                      : done
+                        ? 'bg-[#14B8A6] border-[#14B8A6] text-black font-bold'
+                        : 'bg-[#081322] border-[#28486F] text-slate-200 font-semibold'
+                  }`}
+                >
+                  {done ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : st.step}
+                </span>
+                <span
+                  className={`text-[10.5px] leading-tight text-center whitespace-nowrap ${
+                    active ? 'text-white font-semibold' : done ? 'text-[#14B8A6]' : 'text-slate-300'
+                  }`}
+                >
+                  {st.railLabel}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Active Step Headline & Explanation */}
@@ -116,12 +236,17 @@ export const CycleStepper: React.FC<CycleStepperProps> = ({
           <span className={`${styles.mono} text-xs uppercase tracking-wider text-[#14B8A6]`}>
             Step {stepMeta.step} / 7 · {stepMeta.shortTitle}
           </span>
-          <span className={`${styles.mono} text-[10px] px-2 py-0.5 rounded bg-[#050C16] border border-[#14253B] text-slate-300`}>
-            {scenario.targetDisplayId}
+          <span className={`${styles.mono} text-[11px] px-2 py-0.5 rounded bg-[#050C16] border border-[#1E3A5F] text-slate-200`}>
+            Site: {scenario.targetDisplayId}
           </span>
         </div>
 
         <p className="text-xs text-slate-200 leading-relaxed">{stepMeta.sentence}</p>
+
+        {/* Step 1 & 2 Visual 24-hour Evidence Chart (B2) */}
+        {(cycle.step === 1 || cycle.step === 2) && (
+          <EvidenceChart24h evidence={scenario.evidence24h} highlightAnomaly={cycle.step === 2} />
+        )}
 
         {/* Contextual Detail Card */}
         <div className="p-2.5 rounded-lg bg-[#050C16] border border-[#12243B] text-xs space-y-1.5">
@@ -129,28 +254,28 @@ export const CycleStepper: React.FC<CycleStepperProps> = ({
           {cycle.step === 2 && (
             <>
               <div className="text-amber-300">{scenario.detectSummary}</div>
-              <div className={`${styles.mono} text-[11px] text-slate-400`}>
-                Score: <span className="text-white">{(scenario.detectScore * 100).toFixed(0)}%</span> · Latency:{' '}
-                <span className="text-[#14B8A6]">{scenario.detectLatencyMs} ms</span>
+              <div className={`${styles.mono} text-[11px] text-slate-300`}>
+                Score: <span className="text-white font-semibold">{(scenario.detectScore * 100).toFixed(0)}%</span> · Latency:{' '}
+                <span className="text-[#14B8A6] font-semibold">{scenario.detectLatencyMs} ms</span>
               </div>
             </>
           )}
           {cycle.step === 3 && (
             <div className={`${styles.mono} flex items-center justify-between text-[11px]`}>
               <span className="text-[#D8B4FE]">ε spent: {cycle.epsilonSpent.toFixed(2)}</span>
-              <span className="text-[#14B8A6] font-bold">raw bytes sent: 0</span>
+              <span className="text-[#14B8A6] font-bold">X25519 + Ed25519 signed Δ</span>
             </div>
           )}
           {cycle.step === 4 && (
             <div className={`${styles.mono} flex items-center justify-between text-[11px]`}>
-              <span className="text-slate-300">DP noise added (σ=0.5)</span>
+              <span className="text-slate-200">Gaussian DP (σ=0.5) aggregated</span>
               <span className="text-[#14B8A6] font-bold">model v1.{cycle.modelMinorVersion}</span>
             </div>
           )}
           {cycle.step === 5 && (
             <div className="space-y-1">
               <div className="text-white font-semibold">{scenario.decisionTitle}</div>
-              <div className={`${styles.mono} text-[11px] text-slate-400`}>
+              <div className={`${styles.mono} text-[11px] text-slate-300`}>
                 Confidence {(scenario.confidence * 100).toFixed(1)}% · {scenario.topFeatures.join(' · ')}
               </div>
               <div className="text-[11px] text-[#14B8A6]">{scenario.expectedBenefit}</div>
@@ -196,14 +321,42 @@ export const CycleStepper: React.FC<CycleStepperProps> = ({
         </div>
       </div>
 
-      {/* What Crosses The Wire */}
-      <div className="min-h-0 flex-1 flex flex-col justify-end">
-        <div className={`${styles.mono} text-[10px] uppercase tracking-wider text-slate-400 mb-1`}>
-          What crosses the wire (Simulated)
+      {/* B2: Plain Privacy Guarantee Banner + Collapsible "Show payload" JSON Toggle */}
+      <div className="rounded-lg bg-[#040912] border border-[#142B47] p-2.5 space-y-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-md bg-[#09202B] border border-[#14B8A6]/40 flex items-center justify-center shrink-0">
+              <Lock className="w-3.5 h-3.5 text-[#14B8A6]" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-white">
+                Raw data left the site: <span className={`${styles.mono} text-[#14B8A6]`}>0 bytes</span>
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {cycle.step <= 2
+                  ? 'Raw waveform stays inside local enclave; only derived score alerts.'
+                  : cycle.step <= 4
+                    ? 'Only L2-clipped, X25519-masked gradients cross the boundary.'
+                    : 'Only signed proposal & actuator telemetry cross the wire (Simulated).'}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowPayload((v) => !v)}
+            className={`${styles.mono} inline-flex items-center gap-1 px-2 py-1 rounded border border-[#1E3A5F] bg-[#07111F] text-[10.5px] text-slate-300 hover:text-white shrink-0`}
+          >
+            <span>{showPayload ? 'Hide payload' : 'Show payload'}</span>
+            {showPayload ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
         </div>
-        <pre className={`${styles.mono} p-2.5 rounded-lg bg-[#040912] border border-[#12243B] text-[10.5px] text-slate-300 overflow-x-auto overflow-y-auto leading-snug`}>
-          {JSON.stringify(wirePreview, null, 2)}
-        </pre>
+
+        {showPayload && (
+          <pre className={`${styles.mono} p-2 rounded bg-[#050C16] border border-[#12243B] text-[10px] text-slate-300 overflow-x-auto max-h-28 overflow-y-auto leading-snug`}>
+            {JSON.stringify(wirePreview, null, 2)}
+          </pre>
+        )}
       </div>
     </div>
   );

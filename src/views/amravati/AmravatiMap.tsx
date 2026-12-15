@@ -188,8 +188,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
 
   const projectedSites = useMemo(() => {
     return sites.map((row) => {
-      // In District view, apply illustrative spread offsets around central Amravati city
-      // so the 6 junctions + hub remain readable without overlap; City view uses exact lat/lng.
       const useLng = cityView ? row.site.lng : (row.site.districtDisplayLng ?? row.site.lng);
       const useLat = cityView ? row.site.lat : (row.site.districtDisplayLat ?? row.site.lat);
       const pt = projection([useLng, useLat]) ?? [svgSize.width / 2, svgSize.height / 2];
@@ -205,7 +203,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
     });
   }, [cityView, projection]);
 
-  // Simple geographic scale bar (20 km in District view, 2 km in City view)
   const scaleBar = useMemo(() => {
     const refA: [number, number] = [77.5, 21.0];
     const refB: [number, number] = [77.6, 21.0];
@@ -226,7 +223,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
   return (
     <div className="relative h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-2.5 flex flex-col overflow-hidden">
       {/* Map Header */}
-      <div className="flex items-center justify-between gap-2 pb-2 shrink-0 z-10">
+      <div className="flex items-center justify-between gap-2 pb-1.5 shrink-0 z-10">
         <div className="flex items-center gap-3 text-[11px]">
           <span className="text-white font-semibold tracking-wide">
             {cityView ? 'Amravati City Junction Cluster' : 'Amravati District Fabric'}
@@ -249,7 +246,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
         </button>
       </div>
 
-      {/* SVG Map Container (ResizeObserver fills available height & width) */}
+      {/* SVG Map Container */}
       <div ref={mapWrapRef} className="relative flex-1 min-h-0 w-full overflow-hidden rounded-lg bg-[#040912] border border-[#12243B]">
         <svg
           width={svgSize.width}
@@ -266,7 +263,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
           {/* District Polygon */}
           <path d={districtPath} fill="#081526" stroke="#1E3A5F" strokeWidth="1.5" />
 
-          {/* Muted District Town Labels (A4) */}
+          {/* Muted District Town Labels */}
           {projectedTowns.map((town) => (
             <text
               key={`town-${town.name}`}
@@ -283,7 +280,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
             </text>
           ))}
 
-          {/* Straight Node-to-Hub Links + Animated Packets */}
+          {/* Straight Node-to-Hub Links + Encoded Packet Styles (B4) */}
           {projectedSites
             .filter((r) => r.site.lane !== 'hub')
             .map((r) => {
@@ -295,23 +292,31 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
               const dx = hubRow.x - r.x;
               const dy = hubRow.y - r.y;
               const dist = Math.max(Math.hypot(dx, dy), 1);
-              const rawStopX = r.x + (dx / dist) * Math.min(20, dist * 0.25);
-              const rawStopY = r.y + (dy / dist) * Math.min(20, dist * 0.25);
+              const ux = dx / dist;
+              const uy = dy / dist;
+              const angleDeg = (Math.atan2(-uy, -ux) * 180) / Math.PI;
+              const rawStopX = r.x + ux * Math.min(20, dist * 0.25);
+              const rawStopY = r.y + uy * Math.min(20, dist * 0.25);
+
+              // Midpoint chevron position for Global model (teal chevrons hub -> node)
+              const chevX = hubRow.x - ux * (dist * 0.45);
+              const chevY = hubRow.y - uy * (dist * 0.45);
 
               return (
                 <g key={`link-${r.site.id}`}>
+                  {/* Passive Uplink */}
                   <line
                     x1={r.x}
                     y1={r.y}
                     x2={hubRow.x}
                     y2={hubRow.y}
                     stroke={networkCut ? '#334155' : '#1A314D'}
-                    strokeWidth={isScenarioTarget ? 1.5 : 0.9}
+                    strokeWidth={isScenarioTarget ? 1.4 : 0.85}
                     strokeDasharray={networkCut ? '4 4' : undefined}
-                    opacity={networkCut ? 0.45 : 0.75}
+                    opacity={networkCut ? 0.45 : 0.72}
                   />
 
-                  {/* Gray raw telemetry stops inside local node boundary */}
+                  {/* B4 Packet 1: Raw local telemetry = short dotted gray stopping inside enclave */}
                   {(privacyView || cycle.step === 1 || cycle.step === 2) && (
                     <line
                       x1={r.x}
@@ -319,13 +324,12 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                       x2={rawStopX}
                       y2={rawStopY}
                       stroke="#94A3B8"
-                      strokeWidth="1.8"
-                      strokeDasharray={prefersReducedMotion ? undefined : '4 4'}
-                      className={!prefersReducedMotion ? styles.packetFlow : undefined}
+                      strokeWidth="2"
+                      strokeDasharray="2 3"
                     />
                   )}
 
-                  {/* Privacy Trust Boundary ring around each edge enclave */}
+                  {/* Privacy Trust Boundary ring */}
                   {privacyView && (
                     <circle
                       cx={r.x}
@@ -339,52 +343,80 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                     />
                   )}
 
-                  {/* Step 3-4: Purple masked model updates node -> hub */}
+                  {/* B4 Packet 2: Masked update = solid purple line node -> hub */}
                   {isMaskedStep && !networkCut && (
-                    <line
-                      x1={r.x}
-                      y1={r.y}
-                      x2={hubRow.x}
-                      y2={hubRow.y}
-                      stroke="#A855F7"
-                      strokeWidth={isScenarioTarget ? 2.1 : 1.25}
-                      strokeDasharray="6 10"
-                      className={animatePackets ? styles.packetFlow : undefined}
-                    />
+                    <>
+                      <line
+                        x1={r.x}
+                        y1={r.y}
+                        x2={hubRow.x}
+                        y2={hubRow.y}
+                        stroke="#A855F7"
+                        strokeWidth={isScenarioTarget ? 2.1 : 1.3}
+                      />
+                      {animatePackets && (
+                        <circle r={isScenarioTarget ? 3.2 : 2.3} fill="#D8B4FE">
+                          <animateMotion
+                            dur="1.4s"
+                            repeatCount="indefinite"
+                            path={`M${r.x},${r.y} L${hubRow.x},${hubRow.y}`}
+                          />
+                        </circle>
+                      )}
+                    </>
                   )}
 
-                  {/* Step 4: Teal global model hub -> node */}
+                  {/* B4 Packet 3: Global model = teal chevrons hub -> node */}
                   {isGlobalBroadcast && !networkCut && (
-                    <line
-                      x1={hubRow.x}
-                      y1={hubRow.y}
-                      x2={r.x}
-                      y2={r.y}
-                      stroke="#14B8A6"
-                      strokeWidth="1.5"
-                      strokeDasharray="5 12"
-                      className={animatePackets ? styles.packetFlow : undefined}
-                    />
+                    <g transform={`translate(${chevX}, ${chevY}) rotate(${angleDeg})`}>
+                      <polyline
+                        points="-5,-4 1,0 -5,4"
+                        fill="none"
+                        stroke="#14B8A6"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <polyline
+                        points="-10,-4 -4,0 -10,4"
+                        fill="none"
+                        stroke="#14B8A6"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        opacity="0.7"
+                      />
+                    </g>
                   )}
 
-                  {/* Step 6: Amber actuator command hub -> target node */}
+                  {/* B4 Packet 4: Actuator command = amber pulse hub -> target node */}
                   {isActuatorStep && !networkCut && (
-                    <line
-                      x1={hubRow.x}
-                      y1={hubRow.y}
-                      x2={r.x}
-                      y2={r.y}
-                      stroke="#F59E0B"
-                      strokeWidth="2.5"
-                      strokeDasharray="6 8"
-                      className={animatePackets ? styles.packetFlow : undefined}
-                    />
+                    <>
+                      <line
+                        x1={hubRow.x}
+                        y1={hubRow.y}
+                        x2={r.x}
+                        y2={r.y}
+                        stroke="#F59E0B"
+                        strokeWidth="2.4"
+                        opacity="0.75"
+                      />
+                      {animatePackets && (
+                        <circle r={4.5} fill="#F59E0B" stroke="#FEF3C7" strokeWidth="1.2">
+                          <animateMotion
+                            dur="1.1s"
+                            repeatCount="indefinite"
+                            path={`M${hubRow.x},${hubRow.y} L${r.x},${r.y}`}
+                          />
+                        </circle>
+                      )}
+                    </>
                   )}
                 </g>
               );
             })}
 
-          {/* Sites / Nodes (A3 larger radii, A4 clean hub + hover/selected labels) */}
+          {/* Sites / Nodes */}
           {projectedSites.map((r) => {
             const isHub = r.site.lane === 'hub';
             const isOffline = r.status === 'offline_buffered';
@@ -402,7 +434,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                 onClick={() => onSelectSite(isSelected ? null : r.site.id)}
                 className="cursor-pointer"
               >
-                {/* Alert ring (respects reduced motion) */}
                 {r.alertActive && (
                   <circle
                     cx={r.x}
@@ -428,7 +459,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                   strokeWidth="1.8"
                 />
 
-                {/* Offline strike line */}
                 {isOffline && (
                   <line
                     x1={r.x - (radius + 1)}
@@ -440,7 +470,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                   />
                 )}
 
-                {/* Network cut buffer chip */}
                 {networkCut && r.bufferDepth > 0 && !isHub && (
                   <text
                     x={r.x + radius + 4}
@@ -456,7 +485,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                   </text>
                 )}
 
-                {/* Single clean haloed Hub label (A4) */}
                 {isHub && (
                   <g transform={`translate(${r.x + 14}, ${r.y - 16})`} style={{ pointerEvents: 'none' }}>
                     <rect
@@ -484,7 +512,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                   </g>
                 )}
 
-                {/* Hover / Selected label only for non-hub nodes (A4) */}
                 {!isHub && (isHovered || isSelected) && (
                   <g style={{ pointerEvents: 'none' }}>
                     <text
@@ -506,7 +533,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
             );
           })}
 
-          {/* Geographic Scale Bar (A4) */}
+          {/* Geographic Scale Bar */}
           <g transform={`translate(14, ${svgSize.height - 16})`} style={{ pointerEvents: 'none' }}>
             <rect
               x={-6}
@@ -532,14 +559,12 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
           </g>
         </svg>
 
-        {/* Privacy boundary caption */}
         {privacyView && (
           <div className={`${styles.mono} absolute top-2 left-2 px-2.5 py-1 rounded bg-[#050C16]/90 border border-[#A855F7]/50 text-[10px] text-[#D8B4FE]`}>
-            Trust boundary active: gray raw telemetry stays local · only purple masked deltas cross
+            Trust boundary active: dotted raw telemetry stays inside · only solid purple masked deltas cross
           </div>
         )}
 
-        {/* Click Node Side Popover */}
         {selectedRow && (
           <div className={`${styles.mono} absolute top-2 right-2 w-64 rounded-lg border border-[#1E3A5F] bg-[#050C16]/95 p-3 shadow-xl text-xs space-y-1.5 z-20`}>
             <div className="flex items-start justify-between gap-2">
@@ -584,26 +609,60 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
         )}
       </div>
 
-      {/* Legend & Footnote */}
-      <div className={`${styles.mono} flex flex-wrap items-center justify-between gap-2 pt-1.5 text-[10px] text-slate-400 shrink-0`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#14B8A6]" /> Energy / Global
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#F59E0B]" /> Industrial / Actuator
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#38BDF8]" /> Civic
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#A855F7]" /> Hub / Masked Δ
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#94A3B8]" /> Local Raw (Blocked)
-          </span>
+      {/* B4 Separated Legend: Lanes (Color Only) + Packets (Style & Shape) */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1.5 text-[10.5px] text-slate-300 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex items-center gap-2.5">
+            <span className={`${styles.mono} text-[10px] uppercase text-slate-400`}>Lanes:</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#14B8A6]" /> Energy
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" /> Industrial
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" /> Civic
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#A855F7]" /> Hub
+            </span>
+          </div>
+
+          <span className="text-slate-600 hidden sm:inline">|</span>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className={`${styles.mono} text-[10px] uppercase text-slate-400`}>Packets:</span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="16" height="8" aria-hidden="true">
+                <line x1="1" y1="4" x2="15" y2="4" stroke="#94A3B8" strokeWidth="2" strokeDasharray="2 2" />
+              </svg>
+              Raw local
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="16" height="8" aria-hidden="true">
+                <line x1="1" y1="4" x2="15" y2="4" stroke="#A855F7" strokeWidth="2" />
+              </svg>
+              Masked Δ
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="14" height="10" aria-hidden="true">
+                <polyline points="2,2 6,5 2,8" fill="none" stroke="#14B8A6" strokeWidth="1.6" />
+                <polyline points="7,2 11,5 7,8" fill="none" stroke="#14B8A6" strokeWidth="1.6" />
+              </svg>
+              Global model
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <svg width="12" height="10" aria-hidden="true">
+                <circle cx="6" cy="5" r="3.5" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="1" />
+              </svg>
+              Actuator pulse
+            </span>
+          </div>
         </div>
-        <span>Site positions illustrative · All data simulated</span>
+
+        <span className={`${styles.mono} text-[10px] text-slate-400`}>
+          Site positions illustrative · All data simulated
+        </span>
       </div>
     </div>
   );

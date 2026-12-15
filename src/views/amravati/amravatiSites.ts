@@ -427,9 +427,20 @@ export function sanitizeDisplayText(text: string): string {
 
 export type ScenarioId = 'energy_tamper' | 'industrial_wear' | 'civic_congestion';
 
+export interface ScenarioEvidence24h {
+  metricTitle: string;
+  unit: string;
+  /** 24 hourly points (00:00..23:00), deterministic simulated baseline vs observed */
+  baseline: number[];
+  observed: number[];
+  anomalyStartHour: number;
+  anomalyEndHour: number;
+}
+
 export interface ScenarioSpec {
   id: ScenarioId;
   label: string;
+  shortLabel: 'Energy' | 'Industrial' | 'Civic';
   vertical: Vertical;
   targetSiteId: string;
   targetDisplayId: string;
@@ -447,6 +458,7 @@ export interface ScenarioSpec {
   topFeatures: string[];
   expectedBenefit: string;
   afterActionText: string;
+  evidence24h: ScenarioEvidence24h;
   kpiDelta: {
     downtimeAvoidedMin: number;
     delayReductionPct: number;
@@ -459,6 +471,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
   energy_tamper: {
     id: 'energy_tamper',
     label: 'A · Energy: Meter Tampering',
+    shortLabel: 'Energy',
     vertical: 'energy',
     targetSiteId: 'NR',
     targetDisplayId: 'AMR-SUB-01',
@@ -477,6 +490,14 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     topFeatures: ['night_to_day_ratio (0.62)', 'peak_drop_delta (0.24)', 'zero_fraction (0.14)'],
     expectedBenefit: 'Opens forensic inspection CASE-AMR-SUB01 and saves 18.0 kWh non-technical loss.',
     afterActionText: 'Feeder path flagged & isolated; AMR-SUB-01 load stabilized at 0.00 kW and theft case logged.',
+    evidence24h: {
+      metricTitle: '24h Feeder Load (kW) — Baseline vs Bypassed Meter',
+      unit: 'kW',
+      baseline: [3.8, 3.7, 3.6, 3.5, 3.6, 3.9, 4.4, 4.9, 5.2, 5.0, 4.7, 4.6, 4.8, 4.9, 4.7, 4.8, 5.1, 5.5, 5.8, 5.4, 4.9, 4.5, 4.2, 3.9],
+      observed: [3.8, 0.9, 0.82, 0.85, 0.88, 0.92, 4.1, 4.8, 5.1, 4.9, 4.7, 4.6, 4.7, 4.8, 4.7, 4.8, 5.0, 5.4, 5.7, 5.3, 4.8, 4.4, 4.1, 3.8],
+      anomalyStartHour: 1,
+      anomalyEndHour: 5,
+    },
     kpiDelta: {
       downtimeAvoidedMin: 0,
       delayReductionPct: 0,
@@ -487,6 +508,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
   industrial_wear: {
     id: 'industrial_wear',
     label: 'B · Industrial: Bearing Wear',
+    shortLabel: 'Industrial',
     vertical: 'industrial',
     targetSiteId: 'IND-AMR-TEX01',
     targetDisplayId: 'AMR-IND-01',
@@ -505,6 +527,14 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     topFeatures: ['vibration_kurtosis (0.48)', 'rul_hours_drop (0.34)', 'temp_rise (0.18)'],
     expectedBenefit: 'Prevents ~95 min unplanned spinning-line downtime and saves 18.0 kWh wasted friction draw.',
     afterActionText: 'Actuator stopped AMR-IND-01 safely: 1468 RPM -> 0 RPM, vib RMS -> 0.02 mm/s, wear paused.',
+    evidence24h: {
+      metricTitle: '24h Vibration RMS (mm/s) — Healthy vs Bearing Wear',
+      unit: 'mm/s',
+      baseline: [2.0, 2.05, 2.1, 2.08, 2.1, 2.12, 2.15, 2.1, 2.14, 2.12, 2.1, 2.08, 2.11, 2.13, 2.12, 2.1, 2.14, 2.12, 2.1, 2.09, 2.11, 2.1, 2.08, 2.1],
+      observed: [2.1, 2.1, 2.2, 2.2, 2.3, 2.4, 2.5, 2.7, 2.8, 3.0, 3.2, 3.5, 3.8, 4.1, 4.4, 4.8, 5.1, 5.4, 5.7, 6.0, 6.2, 6.3, 6.4, 6.42],
+      anomalyStartHour: 15,
+      anomalyEndHour: 23,
+    },
     kpiDelta: {
       downtimeAvoidedMin: 95,
       delayReductionPct: 0,
@@ -515,6 +545,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
   civic_congestion: {
     id: 'civic_congestion',
     label: 'C · Civic: Junction Congestion',
+    shortLabel: 'Civic',
     vertical: 'civic',
     targetSiteId: 'JNC-RAJKAMAL',
     targetDisplayId: 'AMR-JN-01',
@@ -533,6 +564,14 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     topFeatures: ['queue_length (0.68)', 'speed_drop (0.32)'],
     expectedBenefit: 'Reallocates NS green phase 45% -> 62%, cutting junction delay by 18.4% (42.1s -> 34.2s).',
     afterActionText: 'Signal controller at AMR-JN-01 updated to 62% NS green; queue dropped 28.4 -> 17.6 veh, speed +32%.',
+    evidence24h: {
+      metricTitle: '24h Queue Length (veh) — Normal Flow vs Peak Bottleneck',
+      unit: 'veh',
+      baseline: [4, 3, 2, 2, 3, 4, 6, 9, 13, 14, 13, 12, 12, 13, 12, 13, 15, 17, 18, 16, 13, 10, 7, 5],
+      observed: [4, 3, 2, 2, 3, 4, 6, 9, 14, 15, 14, 13, 13, 14, 15, 17, 21, 25.4, 28.4, 27.6, 24.1, 18.0, 11.0, 7.0],
+      anomalyStartHour: 16,
+      anomalyEndHour: 20,
+    },
     kpiDelta: {
       downtimeAvoidedMin: 0,
       delayReductionPct: 18.4,
@@ -545,15 +584,16 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
 export interface CycleStepMeta {
   step: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   shortTitle: string;
+  railLabel: string;
   sentence: string;
 }
 
 export const CYCLE_STEPS: CycleStepMeta[] = [
-  { step: 1, shortTitle: 'Sense', sentence: 'Simulated site sensors emit local readings inside the enclave.' },
-  { step: 2, shortTitle: 'Detect at edge', sentence: 'Local ONNX INT8 model scores the window and fires an enclave alert.' },
-  { step: 3, shortTitle: 'Learn privately', sentence: 'Clipped, X25519-masked gradients travel node to hub with zero raw bytes sent.' },
-  { step: 4, shortTitle: 'Aggregate', sentence: 'Hub aggregates masked updates with Gaussian DP noise and bumps model version.' },
-  { step: 5, shortTitle: 'Decide', sentence: 'Decision Engine attaches confidence, top features, and expected benefit.' },
-  { step: 6, shortTitle: 'Approve and act', sentence: 'Role-gated approval dispatches an actuator command to change site telemetry.' },
-  { step: 7, shortTitle: 'Measure', sentence: 'Impact KPIs update honestly and record raw bytes kept off the wire.' },
+  { step: 1, shortTitle: 'Sense', railLabel: 'Sense', sentence: 'Simulated site sensors emit local readings inside the enclave.' },
+  { step: 2, shortTitle: 'Detect at edge', railLabel: 'Detect', sentence: 'Local ONNX INT8 model scores the window and fires an enclave alert.' },
+  { step: 3, shortTitle: 'Learn privately', railLabel: 'Learn', sentence: 'Clipped, X25519-masked gradients travel node to hub with zero raw bytes sent.' },
+  { step: 4, shortTitle: 'Aggregate', railLabel: 'Aggregate', sentence: 'Hub aggregates masked updates with Gaussian DP noise and bumps model version.' },
+  { step: 5, shortTitle: 'Decide', railLabel: 'Decide', sentence: 'Decision Engine attaches confidence, top features, and expected benefit.' },
+  { step: 6, shortTitle: 'Approve and act', railLabel: 'Approve', sentence: 'Role-gated approval dispatches an actuator command to change site telemetry.' },
+  { step: 7, shortTitle: 'Measure', railLabel: 'Measure', sentence: 'Impact KPIs update honestly and record raw bytes kept off the wire.' },
 ];
