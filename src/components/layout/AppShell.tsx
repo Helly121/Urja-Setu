@@ -93,7 +93,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Main App Container */}
       <div className="flex flex-col flex-1 min-w-0 h-screen overflow-hidden">
         {/* Top Header */}
-        <Header />
+        <Header onReturnToLanding={onReturnToLanding} />
 
         {/* Dynamic Main Content Region */}
         <main className="flex-1 overflow-hidden relative flex flex-col">

@@ -2,13 +2,11 @@ import React from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
   Home,
 } from 'lucide-react';
 import type { NavItemId, NavSection } from '../../types';
 import { NAV_ITEMS } from '../../constants/navigation';
 import { UrjaSetuLogo } from '../common/UrjaSetuLogo';
-import { formatEpsilon, TOTAL_DISCOM_NODES } from '../../data/projectFacts';
 
 interface SidebarProps {
   activeItem: NavItemId;
@@ -41,20 +39,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     >
       {/* Brand Header */}
       <div className="flex items-center justify-between h-16 px-3.5 border-b border-[#14243A] bg-[#060E1A]">
-        {isCollapsed ? (
-          <UrjaSetuLogo
-            size="compact"
-            onClick={onReturnToLanding}
-            className="mx-auto"
-          />
-        ) : (
-          <UrjaSetuLogo
-            size="sm"
-            showDescriptor={true}
-            onClick={onReturnToLanding}
-            className="cursor-pointer"
-          />
-        )}
+        <UrjaSetuLogo
+          size="compact"
+          onClick={onReturnToLanding}
+          className={isCollapsed ? 'mx-auto' : ''}
+        />
 
         {/* Collapse Toggle */}
         <button
@@ -165,42 +154,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
         })}
       </nav>
-
-      {/* Bottom Privacy & Security Status Badge */}
-      <div className="p-3 border-t border-[#14243A] bg-[#060E1A]">
-        {!isCollapsed ? (
-          <div className="p-2.5 rounded-lg border border-[#142842] bg-[#081525]">
-            <div className="flex items-center justify-between mb-1.5">
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#38BDF8]" />
-                <span className="text-[11px] font-semibold tracking-wider text-slate-200">
-                  DP-FEDERATED MESH
-                </span>
-              </div>
-              <span className="text-[10px] font-mono text-[#B8FF65] font-semibold">
-                {formatEpsilon()}
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400 leading-tight font-sans">
-              Decentralized parameters active across {TOTAL_DISCOM_NODES} simulated DISCOM nodes.
-            </p>
-            <div className="mt-2 pt-1.5 border-t border-[#102238] flex items-center justify-between text-[9px] font-mono text-slate-500">
-              <span>ZERO RAW EXPOSURE</span>
-              <span className="text-[#38BDF8]">SECURE AGG</span>
-            </div>
-          </div>
-        ) : (
-          <div
-            className="flex flex-col items-center justify-center p-2 rounded-lg border border-[#142842] bg-[#081525] text-center"
-            title={`UrjaSetu Privacy: Differential Privacy Active (${formatEpsilon()})`}
-          >
-            <ShieldCheck className="w-4 h-4 text-[#38BDF8]" />
-            <span className="text-[9px] font-mono text-[#B8FF65] mt-1 font-semibold">
-              {formatEpsilon().replace(' ', '')}
-            </span>
-          </div>
-        )}
-      </div>
     </aside>
   );
 };

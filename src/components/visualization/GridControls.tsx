@@ -7,10 +7,7 @@ import {
   Zap,
   Filter,
   Compass,
-  Radio,
-  Network,
   Layers,
-  Tag,
   Activity,
 } from 'lucide-react';
 import type { GridRegionCode } from '../../types/grid';
@@ -20,14 +17,6 @@ export interface GridControlsProps {
   onToggle3D: () => void;
   showCorridors: boolean;
   onToggleCorridors: () => void;
-  showNodes?: boolean;
-  onToggleNodes?: () => void;
-  showFLLinks?: boolean;
-  onToggleFLLinks?: () => void;
-  showHeatmap?: boolean;
-  onToggleHeatmap?: () => void;
-  showLabels?: boolean;
-  onToggleLabels?: () => void;
   showFLOverlay?: boolean;
   onToggleFLOverlay?: () => void;
   selectedRegionFilter: GridRegionCode | 'ALL';
@@ -44,14 +33,6 @@ export const GridControls = ({
   onToggle3D,
   showCorridors,
   onToggleCorridors,
-  showNodes = true,
-  onToggleNodes,
-  showFLLinks = true,
-  onToggleFLLinks,
-  showHeatmap = true,
-  onToggleHeatmap,
-  showLabels = true,
-  onToggleLabels,
   showFLOverlay = false,
   onToggleFLOverlay,
   selectedRegionFilter,
@@ -166,74 +147,6 @@ export const GridControls = ({
           <Zap className="w-3 h-3" />
           <span>CORRIDORS</span>
         </button>
-
-        {/* Nodes Toggle */}
-        {onToggleNodes && (
-          <button
-            onClick={onToggleNodes}
-            className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-all ${
-              showNodes
-                ? 'bg-[#0E2036] text-[#B8FF65] border border-[#B8FF65]/40'
-                : 'text-slate-500 hover:text-slate-300 hover:bg-[#0A1626]'
-            }`}
-            title="Toggle Regional DISCOM / Client Nodes"
-            aria-label="Toggle Regional Nodes"
-          >
-            <Radio className="w-3 h-3" />
-            <span>NODES</span>
-          </button>
-        )}
-
-        {/* FL Links Toggle */}
-        {onToggleFLLinks && (
-          <button
-            onClick={onToggleFLLinks}
-            className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-all ${
-              showFLLinks
-                ? 'bg-[#0E2036] text-[#38BDF8] border border-[#38BDF8]/40'
-                : 'text-slate-500 hover:text-slate-300 hover:bg-[#0A1626]'
-            }`}
-            title="Toggle Federated Learning Communication Links"
-            aria-label="Toggle FL Links"
-          >
-            <Network className="w-3 h-3" />
-            <span>FL LINKS</span>
-          </button>
-        )}
-
-        {/* Heatmap Toggle */}
-        {onToggleHeatmap && (
-          <button
-            onClick={onToggleHeatmap}
-            className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-all ${
-              showHeatmap
-                ? 'bg-[#0E2036] text-[#B8FF65] border border-[#B8FF65]/40'
-                : 'text-slate-500 hover:text-slate-300 hover:bg-[#0A1626]'
-            }`}
-            title="Toggle Anomaly Heatmap Coloring"
-            aria-label="Toggle Anomaly Heatmap"
-          >
-            <Layers className="w-3 h-3" />
-            <span>HEATMAP</span>
-          </button>
-        )}
-
-        {/* Labels Toggle */}
-        {onToggleLabels && (
-          <button
-            onClick={onToggleLabels}
-            className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-all ${
-              showLabels
-                ? 'bg-[#0E2036] text-slate-200 border border-slate-600'
-                : 'text-slate-500 hover:text-slate-300 hover:bg-[#0A1626]'
-            }`}
-            title="Toggle Regional & City Labels"
-            aria-label="Toggle Labels"
-          >
-            <Tag className="w-3 h-3" />
-            <span>LABELS</span>
-          </button>
-        )}
 
         {/* FL Overlay Panel Toggle */}
         {onToggleFLOverlay && (

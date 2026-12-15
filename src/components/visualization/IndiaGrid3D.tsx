@@ -71,10 +71,6 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
   const [webGLError, setWebGLError] = useState<string | null>(null);
   const [is3D, setIs3D] = useState<boolean>(true);
   const [showCorridors, setShowCorridors] = useState<boolean>(true);
-  const [showNodes, setShowNodes] = useState<boolean>(true);
-  const [showFLLinks, setShowFLLinks] = useState<boolean>(true);
-  const [showHeatmap, setShowHeatmap] = useState<boolean>(true);
-  const [showLabels, setShowLabels] = useState<boolean>(true);
   const [regionFilter, setRegionFilter] = useState<GridRegionCode | 'ALL'>('ALL');
   const [hoveredEntity, setHoveredEntity] = useState<HoveredEntity | null>(null);
   const [selectedNode, setSelectedNode] = useState<GridNode | null>(null);
@@ -956,10 +952,6 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
       const elapsedTime = (performance.now() - startTime) / 1000;
       controls.update();
 
-      // Toggle layer group visibility each frame (cheap .visible flag)
-      if (nodesGroupRef.current) nodesGroupRef.current.visible = showNodes;
-      if (corridorGroupRef.current) corridorGroupRef.current.visible = showCorridors || showFLLinks;
-
       // Animate pulsing radar rings on regional nodes
       if (!prefersReducedMotion) {
         const pulseScale = 1.0 + 0.28 * Math.sin(elapsedTime * 2.8);
@@ -969,12 +961,9 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
 
         // Animate telemetry flow particles along transmission corridors
         flowParticlesRef.current.forEach((item) => {
-          item.mesh.visible = showFLLinks;
-          if (showFLLinks) {
-            const t = (elapsedTime * item.speed + item.offset) % 1.0;
-            const pos = item.curve.getPoint(t);
-            item.mesh.position.copy(pos);
-          }
+          const t = (elapsedTime * item.speed + item.offset) % 1.0;
+          const pos = item.curve.getPoint(t);
+          item.mesh.position.copy(pos);
         });
       }
 
@@ -1172,9 +1161,6 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
               NATIONAL GRID 3D INTEL
             </span>
           </div>
-          <span className="text-[11px] font-mono text-slate-400 hidden sm:inline">
-            SYNCHRONOUS SUB-CONTINENTAL MESH • WGS84 REAL BOUNDARIES
-          </span>
         </div>
 
         <div className="flex items-center gap-2 font-mono text-[10px] text-slate-400">
@@ -1207,12 +1193,6 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
           </div>
         )}
 
-        {/* Floating Interaction Hint */}
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-[#07111F]/85 backdrop-blur-md border border-[#14263D]/80 text-[10px] font-mono text-slate-400 pointer-events-none select-none shadow-lg">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8] animate-pulse" />
-          <span>Drag to rotate · Scroll to zoom · Select a region to inspect</span>
-        </div>
-
         <canvas
           ref={canvasRef}
           onPointerMove={handlePointerMove}
@@ -1229,14 +1209,6 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
           onToggle3D={handleToggle3D}
           showCorridors={showCorridors}
           onToggleCorridors={() => setShowCorridors(!showCorridors)}
-          showNodes={showNodes}
-          onToggleNodes={() => setShowNodes(!showNodes)}
-          showFLLinks={showFLLinks}
-          onToggleFLLinks={() => setShowFLLinks(!showFLLinks)}
-          showHeatmap={showHeatmap}
-          onToggleHeatmap={() => setShowHeatmap(!showHeatmap)}
-          showLabels={showLabels}
-          onToggleLabels={() => setShowLabels(!showLabels)}
           showFLOverlay={showFLOverlay}
           onToggleFLOverlay={onToggleFLOverlay}
           selectedRegionFilter={regionFilter}
@@ -1256,26 +1228,6 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
 
         {/* Selected Node Inspector Flyout */}
         <NodeDetailCard node={selectedNode} onClose={() => setSelectedNode(null)} />
-      </div>
-
-      {/* Bottom Status / Citation Footer inside canvas frame */}
-      <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-2 p-2.5 px-4 border-t border-[#14243A]/90 bg-[#060E1A]/85 backdrop-blur-md font-mono text-[10px] text-slate-400">
-        <div className="flex items-center gap-3">
-          <span className="text-slate-300 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#B8FF65]" />
-            18 SYNCHRONOUS NODES ACTIVE
-          </span>
-          <span>•</span>
-          <span className="text-[#38BDF8]">
-            16 INTER-REGIONAL 765kV / HVDC CORRIDORS
-          </span>
-        </div>
-
-        <div className="text-slate-500 text-[9px] flex items-center gap-2">
-          <span>BOUNDARIES: CC BY 2.5 IN (DATAMEET / ECI)</span>
-          <span>•</span>
-          <span className="text-slate-400">SIMULATED BENCHMARK DATA</span>
-        </div>
       </div>
 
       {/* Aerospace corner brackets */}

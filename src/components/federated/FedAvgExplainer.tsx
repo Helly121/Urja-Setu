@@ -92,7 +92,13 @@ export const FedAvgExplainer: React.FC<FedAvgExplainerProps> = ({
         <div className="flex items-center justify-between text-xs font-mono text-slate-400">
           <span className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#B8FF65]" />
-            Regional Weight Partition in Round #{currentRoundData.round} ($n_k / N$)
+            <span>
+              Regional Weight Partition in Round #{currentRoundData.round} (
+              <span className="font-serif italic">
+                n<sub className="text-[0.75em]">k</sub> / N
+              </span>
+              )
+            </span>
           </span>
           <span className="text-white font-bold">{totalSamples.toLocaleString()} Total Samples</span>
         </div>
@@ -193,10 +199,61 @@ export const FedAvgExplainer: React.FC<FedAvgExplainerProps> = ({
             <div className="text-slate-400 text-[10px] uppercase tracking-wider">
               Sample-Weighted Federated Averaging (McMahan et al., 2017) + Renyi DP
             </div>
-            <div className="p-3 rounded-lg bg-[#030912] border border-[#162D4A] text-sm text-[#B8FF65] overflow-x-auto">
-              <code>
-                {"w_{t+1} = w_t + \\sum_{k=1}^K (n_k / N) \\cdot Clip_C(\\Delta_k) + \\mathcal{N}(0, \\sigma^2 C^2 I)"}
-              </code>
+            <div
+              className="p-4 rounded-lg bg-[#030912] border border-[#162D4A] text-[#B8FF65] overflow-x-auto flex items-center"
+              role="img"
+              aria-label="w_{t+1} = w_t + sum from k=1 to K of (n_k / N) times Clip_C(Delta_k) + N(0, sigma squared C squared I)"
+            >
+              <span className="inline-flex items-center gap-2 whitespace-nowrap font-serif text-base sm:text-lg tracking-wide">
+                <span>
+                  <var className="italic">w</var>
+                  <sub className="text-[0.7em] ml-0.5">
+                    <var className="italic">t</var>+1
+                  </sub>
+                </span>
+                <span>=</span>
+                <span>
+                  <var className="italic">w</var>
+                  <sub className="text-[0.7em] ml-0.5 italic">t</sub>
+                </span>
+                <span>+</span>
+                <span className="inline-flex flex-col items-center leading-none mx-0.5">
+                  <span className="text-[0.65em] italic mb-0.5">K</span>
+                  <span className="text-2xl leading-none font-normal">∑</span>
+                  <span className="text-[0.65em] mt-0.5">
+                    <var className="italic">k</var>=1
+                  </span>
+                </span>
+                <span className="inline-flex flex-col items-center leading-tight mx-0.5 text-[0.85em]">
+                  <span className="px-1 border-b border-[#B8FF65]/70">
+                    <var className="italic">n</var>
+                    <sub className="text-[0.72em] italic">k</sub>
+                  </span>
+                  <span className="px-1">
+                    <var className="italic">N</var>
+                  </span>
+                </span>
+                <span>·</span>
+                <span>
+                  <span>Clip</span>
+                  <sub className="text-[0.7em] italic ml-0.5">C</sub>
+                  <span>(Δ</span>
+                  <sub className="text-[0.7em] italic">k</sub>
+                  <span>)</span>
+                </span>
+                <span>+</span>
+                <span>
+                  <span className="italic">𝒩</span>
+                  <span>(0, σ</span>
+                  <sup className="text-[0.7em]">2</sup>
+                  <span className="ml-1">
+                    <var className="italic">C</var>
+                    <sup className="text-[0.7em]">2</sup>
+                  </span>
+                  <var className="italic ml-1">I</var>
+                  <span>)</span>
+                </span>
+              </span>
             </div>
           </div>
 
