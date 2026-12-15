@@ -5,6 +5,7 @@ import type { AmravatiSection } from '../../constants/navigation';
 import { SCENARIOS, type ScenarioId } from './amravatiSites';
 import { useAmravatiData } from './useAmravatiData';
 import { AmravatiMap } from './AmravatiMap';
+import { AmravatiLeafletMap, type MapMode } from './AmravatiLeafletMap';
 import { CycleStepper } from './CycleStepper';
 import { SectionPanels } from './SectionPanels';
 import styles from './Amravati.module.css';
@@ -25,6 +26,8 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
   const data = useAmravatiData(session, initialSection ?? null, onReplayDetected);
   const [secAggOn, setSecAggOn] = useState<boolean>(true);
   const [presenterMode, setPresenterMode] = useState<boolean>(false);
+  const [mapMode, setMapMode] = useState<MapMode>('real');
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const eventLogRef = useRef<HTMLDivElement | null>(null);
   const stopGuidedDemo = data.stopGuidedDemo;
 
@@ -235,26 +238,59 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
         </div>
       </div>
 
-      {/* Main Row: 62% Amravati Map + 38% Cycle Stepper (fits remaining height without vertical scroll) */}
+      {/* Main Row: 62% Amravati Real Map (default) / Schematic Fallback + 38% Cycle Stepper */}
       <div className="grid grid-cols-1 lg:grid-cols-[62%_minmax(0,1fr)] gap-2 flex-1 min-h-0">
-        <AmravatiMap
-          sites={data.sitesWithRuntime}
-          scenario={data.scenario}
-          cycle={data.cycle}
-          session={session}
-          activeScenarioDecision={data.activeScenarioDecision}
-          onApproveCycleDecision={() => void data.approveAndAct()}
-          onRejectCycleDecision={() => void data.rejectCycleDecision()}
-          cityView={data.cityView}
-          onToggleCityView={() => data.setCityView(!data.cityView)}
-          networkCut={data.networkCut}
-          draining={data.draining}
-          privacyView={data.privacyView}
-          privacyComparison={data.privacyComparison}
-          prefersReducedMotion={data.prefersReducedMotion}
-          selectedSiteId={data.selectedSiteId}
-          onSelectSite={data.setSelectedSiteId}
-        />
+        {mapMode === 'real' ? (
+          <AmravatiLeafletMap
+            sites={data.sitesWithRuntime}
+            scenario={data.scenario}
+            cycle={data.cycle}
+            cityView={data.cityView}
+            onToggleCityView={() => data.setCityView(!data.cityView)}
+            mapMode={mapMode}
+            onChangeMapMode={(m) => {
+              if (m === 'real') setOfflineNotice(null);
+              setMapMode(m);
+            }}
+            offlineNotice={offlineNotice}
+            onAutoFallbackOffline={(reason) => {
+              setOfflineNotice(reason);
+              setMapMode('schematic');
+            }}
+            networkCut={data.networkCut}
+            draining={data.draining}
+            privacyView={data.privacyView}
+            privacyComparison={data.privacyComparison}
+            prefersReducedMotion={data.prefersReducedMotion}
+            selectedSiteId={data.selectedSiteId}
+            onSelectSite={data.setSelectedSiteId}
+          />
+        ) : (
+          <AmravatiMap
+            sites={data.sitesWithRuntime}
+            scenario={data.scenario}
+            cycle={data.cycle}
+            session={session}
+            activeScenarioDecision={data.activeScenarioDecision}
+            onApproveCycleDecision={() => void data.approveAndAct()}
+            onRejectCycleDecision={() => void data.rejectCycleDecision()}
+            cityView={data.cityView}
+            onToggleCityView={() => data.setCityView(!data.cityView)}
+            mapMode={mapMode}
+            onChangeMapMode={(m) => {
+              if (m === 'real') setOfflineNotice(null);
+              setMapMode(m);
+            }}
+            offlineNotice={offlineNotice}
+            networkCut={data.networkCut}
+            draining={data.draining}
+            privacyView={data.privacyView}
+            privacyComparison={data.privacyComparison}
+            prefersReducedMotion={data.prefersReducedMotion}
+            selectedSiteId={data.selectedSiteId}
+            onSelectSite={data.setSelectedSiteId}
+          />
+        )}
 
         {/* Right 38% Column: Cycle Card + Slim Timestamped Event Feed (C2) */}
         <div className="flex flex-col gap-2 min-h-0 h-full">
