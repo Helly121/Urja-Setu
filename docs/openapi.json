@@ -1,0 +1,1534 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "UrjaSetu Privacy-Preserving Edge AI Control Plane",
+    "description": "PS-06 unified platform API for Energy, Industrial, and Civic Edge AI (all telemetry and actuators are simulated).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Login",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Auth Me",
+        "operationId": "auth_me_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Auth Me Auth Me Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/ingest/edge-output": {
+      "post": {
+        "tags": [
+          "Ingest"
+        ],
+        "summary": "Ingest Edge Output",
+        "operationId": "ingest_edge_output_ingest_edge_output_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeOutput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ingest Edge Output Ingest Edge Output Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/ingest/heartbeat": {
+      "post": {
+        "tags": [
+          "Ingest"
+        ],
+        "summary": "Ingest Heartbeat",
+        "operationId": "ingest_heartbeat_ingest_heartbeat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NodeHeartbeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ingest Heartbeat Ingest Heartbeat Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/fleet/status": {
+      "get": {
+        "tags": [
+          "Fleet"
+        ],
+        "summary": "Fleet Status",
+        "operationId": "fleet_status_fleet_status_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "energy",
+                    "industrial",
+                    "civic"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vertical"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Fleet Status Fleet Status Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alerts": {
+      "get": {
+        "tags": [
+          "Alerts"
+        ],
+        "summary": "List Alerts",
+        "operationId": "list_alerts_alerts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "energy",
+                    "industrial",
+                    "civic"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vertical"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Alerts Alerts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/decisions": {
+      "get": {
+        "tags": [
+          "Decisions"
+        ],
+        "summary": "List Decisions",
+        "operationId": "list_decisions_decisions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vertical",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "energy",
+                    "industrial",
+                    "civic"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vertical"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Decisions Decisions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/decisions/{decision_id}/approve": {
+      "post": {
+        "tags": [
+          "Decisions"
+        ],
+        "summary": "Approve Decision",
+        "operationId": "approve_decision_decisions__decision_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Decision Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionReviewRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Approve Decision Decisions  Decision Id  Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/decisions/{decision_id}/reject": {
+      "post": {
+        "tags": [
+          "Decisions"
+        ],
+        "summary": "Reject Decision",
+        "operationId": "reject_decision_decisions__decision_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Decision Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reject Decision Decisions  Decision Id  Reject Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/decisions/{decision_id}/execute": {
+      "post": {
+        "tags": [
+          "Decisions"
+        ],
+        "summary": "Execute Decision",
+        "operationId": "execute_decision_decisions__decision_id__execute_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Decision Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Execute Decision Decisions  Decision Id  Execute Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cases": {
+      "get": {
+        "tags": [
+          "Cases"
+        ],
+        "summary": "List Energy Cases",
+        "operationId": "list_energy_cases_cases_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Energy Cases Cases Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kpis": {
+      "get": {
+        "tags": [
+          "KPIs"
+        ],
+        "summary": "Get Kpis",
+        "operationId": "get_kpis_kpis_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Kpis Kpis Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/sensors/inject": {
+      "post": {
+        "tags": [
+          "Simulators"
+        ],
+        "summary": "Trigger Fault Injection",
+        "operationId": "trigger_fault_injection_sensors_inject_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaultInjectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Trigger Fault Injection Sensors Inject Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/fl/start": {
+      "post": {
+        "tags": [
+          "Federated Learning"
+        ],
+        "summary": "Fl Start",
+        "operationId": "fl_start_fl_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartFederationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Fl Start Fl Start Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/fl/stop": {
+      "post": {
+        "tags": [
+          "Federated Learning"
+        ],
+        "summary": "Fl Stop",
+        "operationId": "fl_stop_fl_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopFederationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Fl Stop Fl Stop Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/fl/status": {
+      "get": {
+        "tags": [
+          "Federated Learning"
+        ],
+        "summary": "Fl Status",
+        "operationId": "fl_status_fl_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Fl Status Fl Status Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/fl/rounds/{vertical}": {
+      "get": {
+        "tags": [
+          "Federated Learning"
+        ],
+        "summary": "Fl Rounds",
+        "operationId": "fl_rounds_fl_rounds__vertical__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vertical",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "energy",
+                "industrial",
+                "civic"
+              ],
+              "type": "string",
+              "title": "Vertical"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Fl Rounds Fl Rounds  Vertical  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/security/ledger": {
+      "get": {
+        "tags": [
+          "Security & Audit"
+        ],
+        "summary": "Security Ledger",
+        "operationId": "security_ledger_security_ledger_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Security Ledger Security Ledger Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/security/audit": {
+      "get": {
+        "tags": [
+          "Security & Audit"
+        ],
+        "summary": "Security Audit",
+        "operationId": "security_audit_security_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Security Audit Security Audit Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/security/attack-results": {
+      "get": {
+        "tags": [
+          "Security & Audit"
+        ],
+        "summary": "Security Attack Results",
+        "operationId": "security_attack_results_security_attack_results_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Security Attack Results Security Attack Results Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/benchmarks": {
+      "get": {
+        "tags": [
+          "Benchmarks"
+        ],
+        "summary": "Get Benchmarks",
+        "operationId": "get_benchmarks_benchmarks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Benchmarks Benchmarks Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DecisionReviewRequest": {
+        "properties": {
+          "execute": {
+            "type": "boolean",
+            "title": "Execute",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DecisionReviewRequest"
+      },
+      "EdgeOutput": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "default": "1.0.0"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 8,
+            "title": "Idempotency Key"
+          },
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "energy",
+              "industrial",
+              "civic"
+            ],
+            "title": "Vertical"
+          },
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "anomaly_score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Anomaly Score"
+          },
+          "alert_triggered": {
+            "type": "boolean",
+            "title": "Alert Triggered"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity"
+          },
+          "health_score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Health Score"
+          },
+          "inference_latency_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Inference Latency Ms"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "window_samples": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Window Samples"
+          },
+          "quality_status": {
+            "type": "string",
+            "title": "Quality Status"
+          },
+          "alert_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Reason"
+          },
+          "is_simulated": {
+            "type": "boolean",
+            "title": "Is Simulated",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "idempotency_key",
+          "node_id",
+          "vertical",
+          "device_id",
+          "anomaly_score",
+          "alert_triggered",
+          "severity",
+          "health_score",
+          "inference_latency_ms",
+          "model_version",
+          "window_samples",
+          "quality_status"
+        ],
+        "title": "EdgeOutput",
+        "description": "Derived edge-inference output published to urjasetu/{vertical}/{node_id}/edge-output."
+      },
+      "FaultInjectionRequest": {
+        "properties": {
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "energy",
+              "industrial",
+              "civic"
+            ],
+            "title": "Vertical"
+          },
+          "node_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Node Id"
+          },
+          "device_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Device Id"
+          },
+          "fault": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Fault"
+          },
+          "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Duration",
+            "description": "Fault duration in seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vertical",
+          "node_id",
+          "device_id",
+          "fault",
+          "duration"
+        ],
+        "title": "FaultInjectionRequest",
+        "description": "Request payload for POST /inject fault-injection endpoint."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
+      "NodeHeartbeat": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "default": "1.0.0"
+          },
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "energy",
+              "industrial",
+              "civic"
+            ],
+            "title": "Vertical"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "cpu_percent": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Cpu Percent"
+          },
+          "memory_mb": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Memory Mb"
+          },
+          "memory_budget_mb": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Memory Budget Mb"
+          },
+          "cpus_budget": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Cpus Budget"
+          },
+          "resource_profile": {
+            "type": "string",
+            "title": "Resource Profile"
+          },
+          "inference_latency_p50_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Inference Latency P50 Ms"
+          },
+          "inference_latency_p95_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Inference Latency P95 Ms"
+          },
+          "queue_depth": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Queue Depth"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "last_fl_round": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Last Fl Round"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline_buffered"
+            ],
+            "title": "Status"
+          },
+          "local_alerts_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Local Alerts Count"
+          },
+          "is_simulated": {
+            "type": "boolean",
+            "title": "Is Simulated",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "vertical",
+          "cpu_percent",
+          "memory_mb",
+          "memory_budget_mb",
+          "cpus_budget",
+          "resource_profile",
+          "inference_latency_p50_ms",
+          "inference_latency_p95_ms",
+          "queue_depth",
+          "model_version",
+          "last_fl_round",
+          "status",
+          "local_alerts_count"
+        ],
+        "title": "NodeHeartbeat",
+        "description": "Edge node health, resource utilization, and buffer status."
+      },
+      "StartFederationRequest": {
+        "properties": {
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "energy",
+              "industrial",
+              "civic"
+            ],
+            "title": "Vertical"
+          },
+          "rounds": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Rounds",
+            "default": 5
+          },
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "fedavg",
+              "fedprox"
+            ],
+            "title": "Algorithm",
+            "default": "fedavg"
+          },
+          "mu": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Mu",
+            "default": 0.0
+          },
+          "local_epochs": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Local Epochs",
+            "default": 2
+          },
+          "dropout_prob": {
+            "type": "number",
+            "maximum": 0.9,
+            "minimum": 0.0,
+            "title": "Dropout Prob",
+            "default": 0.0
+          },
+          "straggler_delay_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Straggler Delay S",
+            "default": 0.0
+          },
+          "straggler_node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Straggler Node Id"
+          },
+          "offline_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Offline Node Ids"
+          },
+          "client_node_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Node Ids"
+          },
+          "spawn_clients": {
+            "type": "boolean",
+            "title": "Spawn Clients",
+            "default": true
+          },
+          "secure_aggregation": {
+            "type": "boolean",
+            "title": "Secure Aggregation",
+            "default": false
+          },
+          "require_signatures": {
+            "type": "boolean",
+            "title": "Require Signatures",
+            "default": false
+          },
+          "force_budget_override": {
+            "type": "boolean",
+            "title": "Force Budget Override",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "vertical"
+        ],
+        "title": "StartFederationRequest"
+      },
+      "StopFederationRequest": {
+        "properties": {
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "energy",
+              "industrial",
+              "civic"
+            ],
+            "title": "Vertical"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vertical"
+        ],
+        "title": "StopFederationRequest"
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in_s": {
+            "type": "integer",
+            "title": "Expires In S"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "allowed_verticals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Verticals"
+          },
+          "allowed_nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Nodes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in_s",
+          "username",
+          "role",
+          "allowed_verticals",
+          "allowed_nodes"
+        ],
+        "title": "TokenResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

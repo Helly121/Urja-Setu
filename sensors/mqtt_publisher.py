@@ -11,8 +11,8 @@ from typing import Protocol
 import paho.mqtt.client as mqtt
 
 from .config import PlatformConfig, load_platform_config
-from .control import FaultRegistry
-from .schemas import FaultCommand, FaultInjectionRequest, SensorReading, build_telemetry_topic
+from .control import ActuatorRegistry, FaultRegistry
+from .schemas import ActuatorCommand, FaultCommand, FaultInjectionRequest, SensorReading, build_telemetry_topic
 
 logger = logging.getLogger(__name__)
 
@@ -51,11 +51,13 @@ class MqttTelemetryPublisher:
         config: PlatformConfig | None = None,
         client_id: str = "urjasetu-sensor-pub",
         fault_registry: FaultRegistry | None = None,
+        actuator_registry: ActuatorRegistry | None = None,
         host: str | None = None,
         port: int | None = None,
     ) -> None:
         self._config = config or load_platform_config()
         self._fault_registry = fault_registry
+        self._actuator_registry = actuator_registry
         self._host = host or self._config.mqtt.host
         self._port = port or self._config.mqtt.port
         self._connected = False
@@ -79,6 +81,8 @@ class MqttTelemetryPublisher:
         self._connected = True
         if self._fault_registry is not None:
             client.subscribe(self._config.mqtt.control_topic, qos=self._config.mqtt.qos)
+        if self._actuator_registry is not None:
+            client.subscribe(self._config.mqtt.actuator_topic, qos=self._config.mqtt.qos)
 
     def _on_message(
         self,
@@ -86,6 +90,14 @@ class MqttTelemetryPublisher:
         userdata: object,
         msg: mqtt.MQTTMessage,
     ) -> None:
+        if msg.topic == self._config.mqtt.actuator_topic and self._actuator_registry is not None:
+            try:
+                cmd = ActuatorCommand.model_validate_json(msg.payload.decode("utf-8"))
+                self._actuator_registry.apply(cmd)
+            except Exception as exc:
+                logger.warning("Ignoring invalid actuator command payload: %s", exc)
+            return
+
         if self._fault_registry is None:
             return
         try:

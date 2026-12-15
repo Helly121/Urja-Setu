@@ -1,0 +1,496 @@
+{
+  "info": {
+    "name": "UrjaSetu Control Plane API (v1.0.0)",
+    "_postman_id": "7f3f3a9e-8b4e-4b3a-9c71-060606060606",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "PS-06 Privacy-Preserving Edge AI Control Plane (all data simulated)."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "jwtToken",
+      "value": ""
+    },
+    {
+      "key": "decisionId",
+      "value": "DEC-IND-00000000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Login (Platform Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"urjasetu-platform-admin\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Login (Industry Operator - IND-AMR-TEX01)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"operator_tex\",\n  \"password\": \"urjasetu-tex-op\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Current User",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Inject Simulated Fault (Bearing Wear)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/sensors/inject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "sensors",
+            "inject"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vertical\": \"industrial\",\n  \"node_id\": \"IND-AMR-TEX01\",\n  \"device_id\": \"MTR-TEX-01\",\n  \"fault\": \"bearing_wear\",\n  \"duration\": 120\n}"
+        }
+      }
+    },
+    {
+      "name": "Fleet Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/fleet/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "fleet",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Live Alerts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/alerts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "alerts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "List Decisions",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/decisions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "decisions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Approve Decision",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/decisions/{{decisionId}}/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "decisions",
+            "{{decisionId}}",
+            "approve"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"execute\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Execute Decision (Dispatch Actuator)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/decisions/{{decisionId}}/execute",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "decisions",
+            "{{decisionId}}",
+            "execute"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Energy Theft Cases",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/cases",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cases"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Platform KPIs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/kpis",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "kpis"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Start Energy Federation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/fl/start",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "fl",
+            "start"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vertical\": \"energy\",\n  \"rounds\": 5,\n  \"algorithm\": \"fedavg\",\n  \"secure_aggregation\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "FL Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/fl/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "fl",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Privacy Budget Ledger",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/security/ledger",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "ledger"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Tamper-Evident Audit Log",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/security/audit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "audit"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Privacy Attack Results",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/security/attack-results",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "security",
+            "attack-results"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Vertical & Edge ONNX Benchmarks",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwtToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/benchmarks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "benchmarks"
+          ]
+        }
+      }
+    }
+  ]
+}

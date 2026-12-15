@@ -43,6 +43,7 @@ class MqttConfig(BaseModel):
     topic_template: str
     control_topic: str
     partition_topic: str = "urjasetu/control/partition"
+    actuator_topic: str = "urjasetu/control/actuators"
 
 
 class EdgeResourceBudgetConfig(BaseModel):
@@ -399,6 +400,54 @@ class Phase5Config(BaseModel):
     attack_demo: Phase5AttackDemoConfig
 
 
+class SeededUserConfig(BaseModel):
+    username: str
+    password: str
+    role: str
+    allowed_verticals: list[str]
+    allowed_nodes: list[str]
+
+
+class Phase6AuthConfig(BaseModel):
+    jwt_secret_file: str
+    token_ttl_hours: int
+    seeded_users: list[SeededUserConfig]
+
+
+class Phase6DecisionsConfig(BaseModel):
+    auto_execute_low_risk: bool
+    energy_theft_score_threshold: float
+    energy_high_priority_threshold: float
+    industrial_anomaly_threshold: float
+    industrial_rul_warning_hours: float
+    civic_congestion_threshold: float
+    civic_low_traffic_threshold: float
+    civic_low_tank_threshold_pct: float
+    default_actuator_duration_s: float
+    dim_light_ratio: float
+    webster_ns_green_ratio: float
+    pump_boost_inflow_mult: float
+
+
+class Phase6KpiConfig(BaseModel):
+    raw_reading_bytes_est: int
+    downtime_avoided_min_per_action: float
+    signal_delay_reduction_pct_per_plan: float
+    streetlight_energy_saved_kwh_per_action: float
+    pump_energy_saved_kwh_per_action: float
+    industrial_energy_saved_kwh_per_stop: float
+
+
+class Phase6Config(BaseModel):
+    db_path: str
+    openapi_path: str
+    postman_collection_path: str
+    httpie_script_path: str
+    auth: Phase6AuthConfig
+    decisions: Phase6DecisionsConfig
+    kpi: Phase6KpiConfig
+
+
 class PlatformConfig(BaseModel):
     platform: PlatformMetaConfig
     ports: PortsConfig
@@ -409,6 +458,7 @@ class PlatformConfig(BaseModel):
     phase3: Phase3Config
     phase4: Phase4Config
     phase5: Phase5Config
+    phase6: Phase6Config
     raw: dict[str, Any] = Field(default_factory=dict, exclude=True)
 
 

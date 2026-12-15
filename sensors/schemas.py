@@ -123,6 +123,49 @@ class PartitionCommand(BaseModel):
     issued_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+ActuatorType = Literal[
+    "stop_motor",
+    "reduce_load",
+    "resume_machine",
+    "update_signal_timing",
+    "dim_streetlights",
+    "schedule_water_pump",
+    "isolate_feeder",
+    "flag_inspection",
+]
+
+
+class ActuatorCommand(BaseModel):
+    """Closed-loop actuator command issued by the control plane to simulators."""
+
+    command_id: str = Field(..., min_length=1)
+    decision_id: str | None = None
+    vertical: Vertical
+    node_id: str = Field(..., min_length=1)
+    device_id: str = Field(..., min_length=1)
+    command_type: ActuatorType
+    params: dict[str, Any] = Field(default_factory=dict)
+    duration_s: float = Field(default=300.0, gt=0.0)
+    issued_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    is_simulated: bool = True
+
+
+class ActuatorStatus(BaseModel):
+    """Active actuator state returned by simulator control or registry."""
+
+    command_id: str
+    decision_id: str | None = None
+    vertical: Vertical
+    node_id: str
+    device_id: str
+    command_type: ActuatorType
+    params: dict[str, Any] = Field(default_factory=dict)
+    remaining_s: float
+    issued_at: datetime
+    expires_at: datetime
+    is_simulated: bool = True
+
+
 def build_telemetry_topic(
     vertical: Vertical,
     node_id: str,

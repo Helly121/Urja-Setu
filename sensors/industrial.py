@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from .config import MachineProfileConfig, PlatformConfig, load_platform_config
-from .control import FaultRegistry
+from .control import ActuatorRegistry, FaultRegistry
 from .schemas import QualityFlag, SensorReading
 
 
@@ -38,11 +38,13 @@ class IndustrialSimulator:
         self,
         config: PlatformConfig | None = None,
         fault_registry: FaultRegistry | None = None,
+        actuator_registry: ActuatorRegistry | None = None,
         seed: int | None = None,
     ) -> None:
         self._config = config or load_platform_config()
         self._icfg = self._config.verticals.industrial
         self._fault_registry = fault_registry or FaultRegistry(self._config)
+        self._actuator_registry = actuator_registry or ActuatorRegistry()
         self._seed = self._config.platform.seed if seed is None else seed
         self._rng = np.random.default_rng(self._seed + 101)
         self._machines: dict[str, _MachineState] = {}
@@ -103,9 +105,17 @@ class IndustrialSimulator:
                 machine.device_id,
                 now_s=fault_clock_s,
             )
+            active_act = self._actuator_registry.get_active_actuator(
+                "industrial",
+                machine.node_id,
+                machine.device_id,
+                now_s=fault_clock_s,
+            )
 
             accel = 1.0
-            if active_fault == "bearing_wear":
+            if active_act is not None and active_act.command_type == "stop_motor":
+                accel = 0.0
+            elif active_fault == "bearing_wear":
                 accel = phys.bearing_wear_rul_accel
             elif active_fault == "overload":
                 accel = phys.overload_rul_accel
@@ -179,7 +189,29 @@ class IndustrialSimulator:
             rpm = max(0.0, rpm + float(machine.rng.normal(0.0, nf * 0.25 * prof.rpm)))
             pf = float(np.clip(pf + float(machine.rng.normal(0.0, 0.008)), 0.1, 1.0))
 
+            if active_act is not None:
+                if active_act.command_type == "stop_motor":
+                    vib_rms = 0.02
+                    vib_kurt = 1.0
+                    current = 0.0
+                    rpm = 0.0
+                    temp = max(self._icfg.ambient_temp_c, self._icfg.ambient_temp_c + 2.0)
+                    pf = 1.0
+                elif active_act.command_type == "reduce_load":
+                    factor = float(active_act.params.get("load_factor", 0.65))
+                    current *= factor
+                    rpm *= max(0.5, factor)
+                    vib_rms *= max(0.45, factor)
+
             quality: QualityFlag = "fault_injected" if active_fault else "simulated"
+            meta: dict[str, object] = {
+                "factory": machine.factory_name,
+                "location": machine.location,
+                "machine_type": machine.machine_type,
+            }
+            if active_act is not None:
+                meta["actuator_active"] = active_act.command_type
+                meta["actuator_params"] = active_act.params
             readings.append(
                 SensorReading(
                     schema_version=self._config.platform.schema_version,
@@ -198,11 +230,7 @@ class IndustrialSimulator:
                     quality_flag=quality,
                     is_simulated=True,
                     fault_active=active_fault,
-                    metadata={
-                        "factory": machine.factory_name,
-                        "location": machine.location,
-                        "machine_type": machine.machine_type,
-                    },
+                    metadata=meta,
                 )
             )
 

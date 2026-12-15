@@ -18,6 +18,8 @@ import uvicorn
 
 from .config import PlatformConfig, load_platform_config
 from .schemas import (
+    ActuatorCommand,
+    ActuatorStatus,
     FaultCommand,
     FaultInjectionRequest,
     FaultInjectionStatus,
@@ -161,17 +163,129 @@ class PartitionRegistry:
             return dict(self._states)
 
 
+@dataclass
+class _ActuatorEntry:
+    command_id: str
+    decision_id: str | None
+    vertical: Vertical
+    node_id: str
+    device_id: str
+    command_type: str
+    params: dict[str, object]
+    started_mono: float
+    expires_mono: float
+    issued_at: datetime
+    expires_at: datetime
+
+
+class ActuatorRegistry:
+    """Thread-safe registry tracking active closed-loop actuator states per device."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._entries: dict[tuple[str, str, str], _ActuatorEntry] = {}
+
+    def apply(self, cmd: ActuatorCommand, *, now_s: float | None = None) -> ActuatorStatus:
+        clock = time.monotonic() if now_s is None else now_s
+        issued = cmd.issued_at
+        expires_at = issued + timedelta(seconds=cmd.duration_s)
+        key = (cmd.vertical, cmd.node_id, cmd.device_id)
+        if cmd.command_type == "resume_machine":
+            with self._lock:
+                self._entries.pop(key, None)
+            return ActuatorStatus(
+                command_id=cmd.command_id,
+                decision_id=cmd.decision_id,
+                vertical=cmd.vertical,
+                node_id=cmd.node_id,
+                device_id=cmd.device_id,
+                command_type=cmd.command_type,
+                params=cmd.params,
+                remaining_s=0.0,
+                issued_at=issued,
+                expires_at=issued,
+                is_simulated=True,
+            )
+
+        entry = _ActuatorEntry(
+            command_id=cmd.command_id,
+            decision_id=cmd.decision_id,
+            vertical=cmd.vertical,
+            node_id=cmd.node_id,
+            device_id=cmd.device_id,
+            command_type=cmd.command_type,
+            params=dict(cmd.params),
+            started_mono=clock,
+            expires_mono=clock + cmd.duration_s,
+            issued_at=issued,
+            expires_at=expires_at,
+        )
+        with self._lock:
+            self._entries[key] = entry
+        return self._to_status(entry, clock)
+
+    def get_active_actuator(
+        self,
+        vertical: Vertical,
+        node_id: str,
+        device_id: str,
+        *,
+        now_s: float | None = None,
+    ) -> ActuatorStatus | None:
+        clock = time.monotonic() if now_s is None else now_s
+        key = (vertical, node_id, device_id)
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                return None
+            if clock >= entry.expires_mono:
+                del self._entries[key]
+                return None
+            return self._to_status(entry, clock)
+
+    def clear(self, vertical: Vertical, node_id: str, device_id: str) -> bool:
+        with self._lock:
+            return self._entries.pop((vertical, node_id, device_id), None) is not None
+
+    def list_active(self, *, now_s: float | None = None) -> list[ActuatorStatus]:
+        clock = time.monotonic() if now_s is None else now_s
+        with self._lock:
+            expired = [k for k, v in self._entries.items() if clock >= v.expires_mono]
+            for k in expired:
+                del self._entries[k]
+            return [self._to_status(v, clock) for v in self._entries.values()]
+
+    @staticmethod
+    def _to_status(entry: _ActuatorEntry, clock: float) -> ActuatorStatus:
+        return ActuatorStatus(
+            command_id=entry.command_id,
+            decision_id=entry.decision_id,
+            vertical=entry.vertical,
+            node_id=entry.node_id,
+            device_id=entry.device_id,
+            command_type=entry.command_type,  # type: ignore[arg-type]
+            params=entry.params,
+            remaining_s=round(max(0.0, entry.expires_mono - clock), 3),
+            issued_at=entry.issued_at,
+            expires_at=entry.expires_at,
+            is_simulated=True,
+        )
+
+
 def create_control_app(
     registry: FaultRegistry | None = None,
     config: PlatformConfig | None = None,
     command_broadcaster: Callable[[FaultCommand], None] | None = None,
     partition_registry: PartitionRegistry | None = None,
     partition_broadcaster: Callable[[PartitionCommand], None] | None = None,
+    actuator_registry: ActuatorRegistry | None = None,
+    actuator_broadcaster: Callable[[ActuatorCommand], None] | None = None,
 ) -> FastAPI:
     """Create the FastAPI fault-injection & network-partition control plane."""
     cfg = config or load_platform_config()
     reg = registry or FaultRegistry(cfg)
     part_reg = partition_registry or PartitionRegistry()
+    act_reg = actuator_registry or ActuatorRegistry()
 
     app = FastAPI(
         title="UrjaSetu Sensor & Edge Control API",
@@ -249,13 +363,28 @@ def create_control_app(
             )
         return {"cleared": removed, "vertical": vertical, "node_id": node_id, "device_id": device_id}
 
+    @app.post("/actuator", response_model=ActuatorStatus)
+    def apply_actuator(cmd: ActuatorCommand) -> ActuatorStatus:
+        status = act_reg.apply(cmd)
+        if actuator_broadcaster is not None:
+            actuator_broadcaster(cmd)
+        return status
+
+    @app.get("/actuators", response_model=list[ActuatorStatus])
+    def list_actuators() -> list[ActuatorStatus]:
+        return act_reg.list_active()
+
     return app
 
 
 def _make_mqtt_broadcasters(
     cfg: PlatformConfig,
-) -> tuple[Callable[[FaultCommand], None] | None, Callable[[PartitionCommand], None] | None]:
-    """Best-effort MQTT publishers for fault and partition commands."""
+) -> tuple[
+    Callable[[FaultCommand], None] | None,
+    Callable[[PartitionCommand], None] | None,
+    Callable[[ActuatorCommand], None] | None,
+]:
+    """Best-effort MQTT publishers for fault, partition, and actuator commands."""
     try:
         import paho.mqtt.client as mqtt
 
@@ -273,9 +402,12 @@ def _make_mqtt_broadcasters(
         def _publish_partition(cmd: PartitionCommand) -> None:
             client.publish(cfg.mqtt.partition_topic, cmd.model_dump_json(), qos=cfg.mqtt.qos)
 
-        return _publish_fault, _publish_partition
+        def _publish_actuator(cmd: ActuatorCommand) -> None:
+            client.publish(cfg.mqtt.actuator_topic, cmd.model_dump_json(), qos=cfg.mqtt.qos)
+
+        return _publish_fault, _publish_partition, _publish_actuator
     except Exception:
-        return None, None
+        return None, None, None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -311,13 +443,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "serve":
         if args.no_mqtt:
-            fault_pub, part_pub = None, None
+            fault_pub, part_pub, act_pub = None, None, None
         else:
-            fault_pub, part_pub = _make_mqtt_broadcasters(cfg)
+            fault_pub, part_pub, act_pub = _make_mqtt_broadcasters(cfg)
         app = create_control_app(
             config=cfg,
             command_broadcaster=fault_pub,
             partition_broadcaster=part_pub,
+            actuator_broadcaster=act_pub,
         )
         uvicorn.run(app, host=args.host, port=args.port, log_level="info")
         return 0

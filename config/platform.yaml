@@ -4,7 +4,7 @@
 
 platform:
   name: UrjaSetu
-  phase: 5
+  phase: 6
   simulation_mode: true
   seed: 42
   schema_version: "1.0.0"
@@ -27,6 +27,7 @@ mqtt:
   topic_template: "{prefix}/{vertical}/{node_id}/{device_id}/telemetry"
   control_topic: "urjasetu/control/fault"
   partition_topic: "urjasetu/control/partition"
+  actuator_topic: "urjasetu/control/actuators"
 
 edge:
   models_dir: "edge/models"
@@ -466,3 +467,63 @@ phase5:
     inversion_steps: 250
     inversion_lr: 0.08
     mia_samples_per_split: 200
+
+phase6:
+  db_path: "platform/data/control_plane.db"
+  openapi_path: "docs/openapi.json"
+  postman_collection_path: "docs/UrjaSetu_ControlPlane.postman_collection.json"
+  httpie_script_path: "docs/httpie_examples.sh"
+  auth:
+    jwt_secret_file: "deploy/certs/jwt_secret.key"
+    token_ttl_hours: 12
+    seeded_users:
+      - username: "operator_tex"
+        password: "urjasetu-tex-op"
+        role: "industry_operator"
+        allowed_verticals: ["industrial"]
+        allowed_nodes: ["IND-AMR-TEX01"]
+      - username: "operator_cold"
+        password: "urjasetu-cold-op"
+        role: "industry_operator"
+        allowed_verticals: ["industrial"]
+        allowed_nodes: ["IND-AMR-COLD02"]
+      - username: "utility_admin"
+        password: "urjasetu-utility-admin"
+        role: "utility_admin"
+        allowed_verticals: ["energy"]
+        allowed_nodes: ["*"]
+      - username: "civic_officer"
+        password: "urjasetu-civic-auth"
+        role: "civic_authority"
+        allowed_verticals: ["civic"]
+        allowed_nodes: ["*"]
+      - username: "auditor"
+        password: "urjasetu-auditor"
+        role: "auditor"
+        allowed_verticals: []
+        allowed_nodes: []
+      - username: "admin"
+        password: "urjasetu-platform-admin"
+        role: "platform_admin"
+        allowed_verticals: ["*"]
+        allowed_nodes: ["*"]
+  decisions:
+    auto_execute_low_risk: true
+    energy_theft_score_threshold: 0.65
+    energy_high_priority_threshold: 0.85
+    industrial_anomaly_threshold: 0.55
+    industrial_rul_warning_hours: 45.0
+    civic_congestion_threshold: 0.55
+    civic_low_traffic_threshold: 0.25
+    civic_low_tank_threshold_pct: 45.0
+    default_actuator_duration_s: 300.0
+    dim_light_ratio: 0.35
+    webster_ns_green_ratio: 0.62
+    pump_boost_inflow_mult: 1.75
+  kpi:
+    raw_reading_bytes_est: 380
+    downtime_avoided_min_per_action: 95.0
+    signal_delay_reduction_pct_per_plan: 18.4
+    streetlight_energy_saved_kwh_per_action: 42.5
+    pump_energy_saved_kwh_per_action: 28.0
+    industrial_energy_saved_kwh_per_stop: 18.0

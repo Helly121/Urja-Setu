@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 from .config import CivicDeviceLocationConfig, PlatformConfig, load_platform_config
-from .control import FaultRegistry
+from .control import ActuatorRegistry, FaultRegistry
 from .schemas import QualityFlag, SensorReading
 
 
@@ -33,11 +33,13 @@ class CivicSimulator:
         self,
         config: PlatformConfig | None = None,
         fault_registry: FaultRegistry | None = None,
+        actuator_registry: ActuatorRegistry | None = None,
         seed: int | None = None,
     ) -> None:
         self._config = config or load_platform_config()
         self._ccfg = self._config.verticals.civic
         self._fault_registry = fault_registry or FaultRegistry(self._config)
+        self._actuator_registry = actuator_registry or ActuatorRegistry()
         self._seed = self._config.platform.seed if seed is None else seed
         self._rng = np.random.default_rng(self._seed + 202)
         self._water_states: dict[str, _WaterState] = {
@@ -168,6 +170,21 @@ class CivicSimulator:
                 queue_len *= tp.road_block_queue_mult
                 vehicles *= 0.35
 
+            active_act = self._actuator_registry.get_active_actuator(
+                "civic",
+                self._ccfg.node_id,
+                junc.device_id,
+                now_s=fault_clock_s,
+            )
+            junc_phase = signal_phase
+            if active_act is not None and active_act.command_type == "update_signal_timing":
+                ns_ratio = float(active_act.params.get("ns_green_ratio", 0.62))
+                junc_phase = "NS_GREEN" if cycle_pos < ns_ratio else ("ALL_RED" if cycle_pos < min(0.95, ns_ratio + 0.05) else "EW_GREEN")
+                queue_len *= 0.55
+                avg_speed = min(tp.free_flow_speed_kmph, avg_speed * 1.35)
+                meta["actuator_active"] = "update_signal_timing"
+                meta["ns_green_ratio"] = ns_ratio
+
             quality: QualityFlag = "fault_injected" if active_fault else "simulated"
             out.append(
                 SensorReading(
@@ -179,7 +196,7 @@ class CivicSimulator:
                     metrics={
                         "vehicles_per_lane": round(vehicles, 1),
                         "queue_length": round(queue_len, 1),
-                        "signal_phase": signal_phase,
+                        "signal_phase": junc_phase,
                         "avg_speed_kmph": round(avg_speed, 2),
                         "lanes": tp.lanes,
                         "junction_index": idx + 1,
@@ -218,6 +235,20 @@ class CivicSimulator:
                 power_kw *= sp.fault_power_drop_mult
                 lamp_on_ratio = 0.35
 
+            active_act = self._actuator_registry.get_active_actuator(
+                "civic",
+                self._ccfg.node_id,
+                zone.device_id,
+                now_s=fault_clock_s,
+            )
+            sl_meta: dict[str, object] = {"subsystem": "streetlight_corridor", "zone_name": zone.name}
+            if active_act is not None and active_act.command_type == "dim_streetlights":
+                dim_ratio = float(active_act.params.get("dim_ratio", 0.35))
+                power_kw *= dim_ratio
+                lamp_on_ratio = min(lamp_on_ratio, dim_ratio)
+                sl_meta["actuator_active"] = "dim_streetlights"
+                sl_meta["dim_ratio"] = dim_ratio
+
             quality: QualityFlag = "fault_injected" if active_fault else "simulated"
             out.append(
                 SensorReading(
@@ -234,7 +265,7 @@ class CivicSimulator:
                     quality_flag=quality,
                     is_simulated=True,
                     fault_active=active_fault,
-                    metadata={"subsystem": "streetlight_corridor", "zone_name": zone.name},
+                    metadata=sl_meta,
                 )
             )
         return out
@@ -266,6 +297,19 @@ class CivicSimulator:
                 outflow *= wp.leak_outflow_mult
                 pressure *= wp.leak_pressure_mult
 
+            active_act = self._actuator_registry.get_active_actuator(
+                "civic",
+                self._ccfg.node_id,
+                tank_cfg.device_id,
+                now_s=fault_clock_s,
+            )
+            wt_meta: dict[str, object] = {"subsystem": "water_distribution", "tank_name": tank_cfg.name}
+            if active_act is not None and active_act.command_type == "schedule_water_pump":
+                mult = float(active_act.params.get("pump_boost_mult", 1.75))
+                inflow *= mult
+                wt_meta["actuator_active"] = "schedule_water_pump"
+                wt_meta["pump_boost_mult"] = mult
+
             delta_liters = (inflow - outflow) * dt_min
             delta_pct = (delta_liters / max(wp.tank_capacity_liters, 1.0)) * 100.0
             state.level_pct = float(np.clip(state.level_pct + delta_pct, 5.0, 99.0))
@@ -287,7 +331,7 @@ class CivicSimulator:
                     quality_flag=quality,
                     is_simulated=True,
                     fault_active=active_fault,
-                    metadata={"subsystem": "water_distribution", "tank_name": tank_cfg.name},
+                    metadata=wt_meta,
                 )
             )
         return out

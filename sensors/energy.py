@@ -12,7 +12,7 @@ import numpy as np
 
 from src.fl_pipeline.dataset import generate_diurnal_curve, inject_anomaly
 from .config import PlatformConfig, load_platform_config
-from .control import FaultRegistry
+from .control import ActuatorRegistry, FaultRegistry
 from .schemas import QualityFlag, SensorReading
 
 
@@ -34,11 +34,13 @@ class EnergySimulator:
         self,
         config: PlatformConfig | None = None,
         fault_registry: FaultRegistry | None = None,
+        actuator_registry: ActuatorRegistry | None = None,
         seed: int | None = None,
     ) -> None:
         self._config = config or load_platform_config()
         self._ecfg = self._config.verticals.energy
         self._fault_registry = fault_registry or FaultRegistry(self._config)
+        self._actuator_registry = actuator_registry or ActuatorRegistry()
         self._seed = self._config.platform.seed if seed is None else seed
         self._rng = np.random.default_rng(self._seed)
         self._meters: list[_MeterState] = []
@@ -104,10 +106,18 @@ class EnergySimulator:
                 meter.device_id,
                 now_s=fault_clock_s,
             )
+            active_act = self._actuator_registry.get_active_actuator(
+                "energy",
+                meter.node_id,
+                meter.device_id,
+                now_s=fault_clock_s,
+            )
             curve = self._get_hourly_curve(meter, active_fault)
             load_kw = float((1.0 - frac) * curve[h0] + frac * curve[h1])
             jitter = float(meter.rng.normal(0.0, 0.015 * max(load_kw, 0.1)))
             load_kw = max(0.0, load_kw + jitter)
+            if active_act is not None and active_act.command_type == "isolate_feeder":
+                load_kw = 0.0
 
             peak_kw = float(np.max(meter.base_curve_24h * meter.scale_kw)) + 1e-6
             norm_load = float(np.clip(load_kw / peak_kw, 0.0, 2.5))
@@ -124,6 +134,13 @@ class EnergySimulator:
             )
 
             quality: QualityFlag = "fault_injected" if active_fault else "simulated"
+            meta: dict[str, object] = {
+                "profile_type": meter.profile_type,
+                "simulation_note": "Simulated smart-meter stream via dataset.py diurnal model",
+            }
+            if active_act is not None:
+                meta["actuator_active"] = active_act.command_type
+                meta["actuator_params"] = active_act.params
             readings.append(
                 SensorReading(
                     schema_version=self._config.platform.schema_version,
@@ -141,10 +158,7 @@ class EnergySimulator:
                     quality_flag=quality,
                     is_simulated=True,
                     fault_active=active_fault,
-                    metadata={
-                        "profile_type": meter.profile_type,
-                        "simulation_note": "Simulated smart-meter stream via dataset.py diurnal model",
-                    },
+                    metadata=meta,
                 )
             )
         return readings

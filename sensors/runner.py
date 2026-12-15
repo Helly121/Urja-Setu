@@ -15,7 +15,7 @@ import httpx
 
 from .civic import CivicSimulator
 from .config import PlatformConfig, load_platform_config
-from .control import FaultRegistry
+from .control import ActuatorRegistry, FaultRegistry
 from .energy import EnergySimulator
 from .industrial import IndustrialSimulator
 from .mqtt_publisher import InMemoryTelemetrySink, MqttTelemetryPublisher
@@ -92,22 +92,24 @@ def run_live_vertical(
     """Run a single vertical simulator publishing continuously over MQTT."""
     cfg = config or load_platform_config()
     registry = FaultRegistry(cfg)
+    act_registry = ActuatorRegistry()
     _sync_initial_faults(cfg, registry)
 
     if vertical == "energy":
-        sim = EnergySimulator(config=cfg, fault_registry=registry)
+        sim = EnergySimulator(config=cfg, fault_registry=registry, actuator_registry=act_registry)
         emit_dt = interval_s or cfg.verticals.energy.emit_interval_s
     elif vertical == "industrial":
-        sim = IndustrialSimulator(config=cfg, fault_registry=registry)
+        sim = IndustrialSimulator(config=cfg, fault_registry=registry, actuator_registry=act_registry)
         emit_dt = interval_s or cfg.verticals.industrial.emit_interval_s
     else:
-        sim = CivicSimulator(config=cfg, fault_registry=registry)
+        sim = CivicSimulator(config=cfg, fault_registry=registry, actuator_registry=act_registry)
         emit_dt = interval_s or cfg.verticals.civic.emit_interval_s
 
     publisher = MqttTelemetryPublisher(
         config=cfg,
         client_id=f"urjasetu-sim-{vertical}",
         fault_registry=registry,
+        actuator_registry=act_registry,
         host=host,
         port=port,
     )

@@ -75,3 +75,9 @@ docker-down:
 
 download-cmapss:
 	$(PYTHON) scripts/download_cmapss.py
+
+export-api-docs:
+	$(PYTHON) scripts/export_api_docs.py
+
+test-control-plane:
+	pytest tests/control_plane -v
