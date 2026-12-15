@@ -2,7 +2,7 @@ PYTHON ?= python
 
 .PHONY: test test-fl test-sensors test-edge test-verticals test-transport test-security test-frontend lint build sim-only run-local export-onnx bench-all fl-run gen-certs attack-demo verify-audit fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
 
-test: test-fl test-sensors test-edge test-verticals test-transport test-security test-frontend
+test: test-fl test-sensors test-edge test-verticals test-transport test-security test-control-plane test-e2e test-frontend
 
 test-fl:
 	$(PYTHON) -m pytest src/fl_pipeline/test_fl.py -v
@@ -81,3 +81,21 @@ export-api-docs:
 
 test-control-plane:
 	pytest tests/control_plane -v
+
+test-e2e:
+	pytest tests/e2e -v
+
+demo:
+	$(PYTHON) scripts/demo.py
+
+demo-offline:
+	$(PYTHON) scripts/demo.py --offline
+
+demo-scenario:
+	$(PYTHON) scripts/demo_scenario.py --mode 2min
+
+demo-scenario-5min:
+	$(PYTHON) scripts/demo_scenario.py --mode 5min
+
+scale-test:
+	$(PYTHON) scripts/scale_load_test.py

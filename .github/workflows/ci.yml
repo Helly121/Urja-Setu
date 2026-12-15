@@ -1,0 +1,44 @@
+name: UrjaSetu CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  python-backend:
+    name: Python 3.11 Backend & E2E Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Generate dev certificates & Ed25519 keys
+        run: python scripts/generate_certs.py
+      - name: Run full pytest suite (Phases 1-8 + E2E Smoke)
+        run: |
+          pytest src/fl_pipeline/test_fl.py tests/sensors tests/edge tests/fl_verticals tests/fl_transport tests/security tests/control_plane tests/e2e -v
+
+  frontend-web:
+    name: React + TypeScript Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests (RBAC, Replay fallback, Anomaly detection)
+        run: npm test
+      - name: Run linter
+        run: npm run lint
+      - name: Production TypeScript + Vite build
+        run: npm run build

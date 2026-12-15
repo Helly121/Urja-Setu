@@ -1,341 +1,130 @@
 <div align="center">
 
-# ⚡ UrjaSetu — Federated Grid Intelligence Platform
+# ⚡ UrjaSetu: Privacy-Preserving Edge AI Fabric for Energy, Industry and Cities
 
-**Privacy-preserving federated learning platform for electricity theft detection and smart-meter anomaly analysis across Indian regional power grids.**
+**PS-06 Solution — Real-time local ONNX Edge AI inference, Flower gRPC Federated Learning with Differential Privacy + X25519 Secure Aggregation, predictive maintenance, smart-city optimization, and RBAC-governed control.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?logo=typescript)](https://www.typescriptlang.org)
-[![Vite](https://img.shields.io/badge/Vite-8.x-646CFF.svg?logo=vite)](https://vite.dev)
-[![Tests](https://img.shields.io/badge/Tests-pytest-brightgreen.svg)](src/fl_pipeline/test_fl.py)
-[![Differential Privacy](https://img.shields.io/badge/Privacy-DP--FedAvg-purple.svg)](#privacy--security)
+[![Flower FL](https://img.shields.io/badge/Federated%20Learning-Flower%201.46-purple.svg)](https://flower.ai)
+[![Privacy](https://img.shields.io/badge/Privacy-DP%20%2B%20X25519%20SecAgg%20%2B%20Ed25519-green.svg)](docs/THREAT_MODEL.md)
+[![Simulated Data](https://img.shields.io/badge/Telemetry-100%25%20Simulated-amber.svg)](docs/LIMITATIONS.md)
 
 </div>
 
 ---
 
-## 🌐 What is UrjaSetu?
+## Architecture Overview
 
-**UrjaSetu** (Sanskrit: *Urja* = Energy, *Setu* = Bridge) is a full-stack research and visualization platform that demonstrates how **Federated Learning** can detect electricity theft and smart-meter anomalies across India's **5 regional power grid DISCOMs** — without ever centralizing sensitive consumer data.
+```mermaid
+flowchart LR
+    subgraph SIM["Simulated IoT Verticals (sensors/)"]
+        E["Energy Grid (NR/WR/SR/ER/NER)"]
+        I["Amravati MIDC Industry (3 Factories, 9 Machines)"]
+        C["Amravati Smart City (8 Junctions, Lights, Water)"]
+    end
 
-Instead of shipping raw smart-meter consumption traces to a central server, UrjaSetu trains models **locally at each regional enclave** and only aggregates encrypted weight updates — a crucial distinction for consumer privacy and regulatory compliance under India's DPDP Act 2023.
+    subgraph EDGE["Autonomous Edge Enclaves (edge/)"]
+        EW["Sliding Windows + Feature Extraction"]
+        ONNX["ONNX Runtime INT8 Inference (<1 ms p95)"]
+        BUF["SQLite Store-and-Forward + Privacy Filter"]
+        FLC["Flower Client + L2 Clip + Ed25519 + X25519 Mask"]
+    end
+
+    subgraph CP["FastAPI Control Plane + FL Coordinator (platform/)"]
+        MQTT["MQTT Broker (Mosquitto TLS 8883 / amqtt 1883)"]
+        FLS["Flower Server + DP + SecAgg + Privacy Ledger"]
+        DEC["Decision Engine + Closed-Loop Actuators"]
+        RBAC["JWT RBAC API (8000) + WebSocket (/ws/stream)"]
+        AUD["SHA-256 Hash-Chained Audit Log"]
+    end
+
+    subgraph UI["React + TypeScript Dashboard (src/)"]
+        ROLES["5 Role Views + Live Ops + Fleet + Smart City + Security Center"]
+    end
+
+    SIM -->|"Raw Telemetry (local enclave only)"| EW
+    EW --> ONNX --> BUF -->|"Derived EdgeOutput ONLY (zero raw fields)"| MQTT
+    MQTT --> DEC
+    DEC -->|"ActuatorCommand (approved / low-risk)"| SIM
+    BUF --> FLC -->|"gRPC TLS + Masked Signed Delta"| FLS
+    FLS -->|"INT8 ONNX Hot-Swap Manifest"| FLC
+    FLS --> AUD
+    DEC --> RBAC --> ROLES
+```
+
+All telemetry, anomalies, machine degradation curves, traffic junctions, and actuator responses in this repository are **explicitly simulated** (`is_simulated=true`). No physical SCADA or hardware devices are attached.
 
 ---
 
-## 🏗️ Architecture Overview
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        UrjaSetu Platform                            │
-│                                                                     │
-│  ┌─────────────────┐        ┌──────────────────────────────────┐   │
-│  │  React Frontend  │        │     Python FL Backend Pipeline    │   │
-│  │  (Vite + TSX)   │◄──────►│       (src/fl_pipeline/)          │   │
-│  │                 │  JSON  │                                  │   │
-│  │  • Landing Page │        │  ┌─────────────────────────┐     │   │
-│  │  • Grid Overview│        │  │  FederatedServer         │     │   │
-│  │  • FL Lab       │        │  │  (FedAvg / FedProx)      │     │   │
-│  │  • Experiments  │        │  └─────────────────────────┘     │   │
-│  │  • Drift Health │        │  ┌──────────┐ ┌──────────────┐   │   │
-│  └─────────────────┘        │  │ 5 DISCOM │ │DP Gaussian   │   │   │
-│                             │  │ Clients  │ │Noise + Clip  │   │   │
-│                             │  └──────────┘ └──────────────┘   │   │
-│                             └──────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-### Frontend Stack
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| UI Framework | React 19 + TypeScript | Component-based dashboard |
-| Build Tool | Vite 8 | HMR dev server & production bundler |
-| Styling | TailwindCSS v4 | Utility-first responsive design |
-| 3D Visualization | Three.js | Cinematic Earth globe on landing |
-| Geo Mapping | D3-geo + TopoJSON | India regional grid map |
-| Icons | Lucide React | Consistent icon set |
-
-### Backend (Python FL Pipeline)
-
-| Module | File | Role |
-|---|---|---|
-| Dataset Generator | `dataset.py` | Non-IID smart-meter data simulation for 5 regions |
-| FL Client | `client.py` | Regional DISCOM training node (FedAvg / FedProx) |
-| FL Server | `server.py` | Central orchestrator, aggregation, DP noise injection |
-| Neural Model | `models.py` | `MLP-AnomalyNet` (30→64→32→1, ReLU, Dropout 0.2) |
-| Baselines | `baselines.py` | Centralized & Local-Only benchmark evaluators |
-| Experiment Runner | `run_experiment.py` | End-to-end CLI experiment + JSON export for UI |
-| Tests | `test_fl.py` | Pytest suite covering full pipeline & JSON schema |
-
----
-
-## 🗺️ Regional Grid Clients
-
-UrjaSetu simulates realistic smart-meter load profiles across all 5 Indian regional grids:
-
-| Region | Grid | Load Profile | Anomaly Rate |
-|---|---|---|---|
-| 🔵 **NR** | Northern (Delhi / UP / Punjab) | Residential-heavy · Evening peak hrs 19–22 | 12% |
-| 🟠 **WR** | Western (Maharashtra / Gujarat) | Industrial-heavy · Continuous 3-phase baseload | 8% |
-| 🟢 **SR** | Southern (Karnataka / Tamil Nadu) | Agri-Tech hybrid · Solar duck-curve · Irrigation pumps | 14% |
-| 🔴 **ER** | Eastern (West Bengal / Bihar / Odisha) | Commercial + Mining · Elevated non-technical losses | 18% |
-| 🟣 **NER** | North-Eastern (Assam / Meghalaya) | Rural-seasonal · High precipitation dampening | 16% |
-
-Each client dataset is **non-IID partitioned** via Dirichlet allocation (α=0.5), reflecting real-world class imbalance and regional heterogeneity.
-
----
-
-## 🧠 Federated Learning Methodology
-
-### Feature Space (30 dimensions per consumer record)
-
-- **24 hourly load readings** — normalized kW consumption per hour of day
-- **6 engineered domain features**: `daily_mean`, `daily_variance`, `peak_to_average_ratio`, `night_to_day_ratio`, `load_factor`, `zero_reading_fraction`
-- **Binary label** — `0`: Normal, `1`: Anomaly / Tampering
-
-### Algorithms
-
-**FedAvg (McMahan et al., 2017)**
-
-```
-w_{t+1} = sum_k (n_k / N) * w_{t+1}^k
-```
-
-Each client runs E local epochs of gradient descent then sends weight deltas back. Server aggregates using sample-weighted averaging.
-
-**FedProx (Li et al., 2020)** — stabilizes non-IID convergence via proximal regularization:
-
-```
-min_w  L_k(w) + (mu/2) * ||w - w_t||^2    (mu = 0.01)
-```
-
-Clients are penalized for diverging too far from the global consensus model, preventing catastrophic drift on heterogeneous industrial vs. residential profiles.
-
-### Differential Privacy (DP-FedAvg)
-
-1. **L2 Gradient Clipping** at `C = 1.0` bounds sensitivity
-2. **Calibrated Gaussian Noise** injection: `sigma = 0.5`, `delta = 1e-5`
-3. Cumulative **(epsilon, delta)-Differential Privacy** formally tracked via Rényi DP accounting
-4. **Zero raw data** transmitted — only weight deltas leave client enclaves
-
-For full mathematical formulation see [`docs/federated_learning_methodology.md`](docs/federated_learning_methodology.md).
-
----
-
-## 📊 Benchmark Results
-
-All paradigms evaluated on a shared held-out global test set of **796 consumer records** (zero leakage):
-
-| Paradigm | Privacy | Raw Data Exposure | ROC-AUC | F1 Score | Test Loss |
-|---|---|:---:|:---:|:---:|:---:|
-| **Centralized (Upper Bound)** | ❌ None | 100% | **89.3%** | 0.861 | 0.281 |
-| **Local-Only Enclaves** | ✅ High | 0% | 80.5% | 0.498 | 0.442 |
-| **UrjaSetu FedAvg** | ✅ Rényi DP | **0%** | **86.0%** | 0.301 | 0.384 |
-| **UrjaSetu FedProx** | ✅ Rényi DP + Proximal | **0%** | **85.4%** | 0.301 | 0.382 |
-
-> **Key insight**: UrjaSetu FedAvg achieves **86% ROC-AUC with zero raw data transmission** — only ~3.3pp below the centralized upper bound — while preserving full consumer privacy.
-
----
-
-## 🖥️ Frontend Dashboard Views
-
-| View | Route Key | Description |
-|---|---|---|
-| **Landing** | `landing` | Cinematic 3D Earth globe (Three.js) with "Enter the Grid" transition |
-| **Grid Overview** | `overview` | India regional grid status & live anomaly map |
-| **FL Lab** | `fl-lab` | Real-time federated training visualization, round history |
-| **Experiments** | `experiments` | 4-way benchmark comparison charts and metrics |
-| **Drift Health** | `drift-health` | Non-IID distribution drift & model health monitoring |
-
----
-
-## 🚀 Getting Started
+## Quickstart
 
 ### Prerequisites
+- Python 3.11 (`pip install -r requirements.txt`)
+- Node.js 20+ (`npm install`)
+- Optional: Docker & Docker Compose (for containerized Mosquitto/edge services; Windows & headless environments automatically fall back to embedded `amqtt` + subprocesses).
 
-| Tool | Version |
-|---|---|
-| Node.js | ≥ 20.x |
-| npm | ≥ 10.x |
-| Python | ≥ 3.10 |
-| NumPy | ≥ 1.24 |
-| pytest | ≥ 7.x |
-
-### 1. Clone the Repository
-
+### 1. One-Command Live Demo
 ```bash
-git clone https://github.com/sohamfoujdar/UrjaSetu.git
-cd UrjaSetu
+make demo
 ```
+Runs `scripts/demo.py`: generates dev CA/Ed25519/JWT keys if missing, launches MQTT (`amqtt`), Sensor Control API (`8100`), Control Plane API (`8000`), all 3 telemetry simulators, edge AI runtimes, a live Flower SecAgg FL warmup round, and Vite (`5173`), then opens your browser.
 
-### 2. Frontend Setup
-
+### 2. Offline Replay Demo (No Wi-Fi / No Docker Required)
 ```bash
-# Install Node dependencies
-npm install
-
-# Start development server with HMR
-npm run dev
-# App available at http://localhost:5173
-
-# Production build
-npm run build
-
-# Preview production build
-npm run preview
-
-# Lint
-npm run lint
+make demo-offline
 ```
+Starts the Vite dashboard backed by bundled deterministic replay snapshots and verified JSON artifacts with a visible **Replay mode** banner.
 
-### 3. Python FL Pipeline Setup
-
+### 3. Scripted 7-Act Pitch Walkthrough
 ```bash
-# Create a virtual environment (recommended)
-python -m venv .venv
-source .venv/bin/activate        # Linux / macOS
-.venv\Scripts\activate           # Windows PowerShell
-
-# Install Python dependencies
-pip install numpy pytest scipy
+make demo-scenario          # ~2-minute paced live walkthrough
+make demo-scenario-5min     # ~5-minute deep technical walkthrough
 ```
 
-### 4. Run the Federated Learning Experiment
-
+### 4. Run Full Test Suite & 50-Node Scalability Benchmark
 ```bash
-# Full benchmark — 25 rounds, 3 local epochs, seed 42
-python -m src.fl_pipeline.run_experiment \
-  --rounds 25 \
-  --local-epochs 3 \
-  --seed 42 \
-  --output src/data/federatedExperimentResults.json
-```
-
-This generates `federatedExperimentResults.json` which the React dashboard reads to render all charts.
-
-### 5. Run Tests
-
-```bash
-# Full pytest suite with verbose output
-python -m pytest src/fl_pipeline/test_fl.py -v
+make test                   # Python pytest + Phase 8 CI E2E smoke + npm test
+make scale-test             # 50-node ONNX + API + X25519 SecAgg benchmark
 ```
 
 ---
 
-## 📁 Project Structure
+## Port & Service Reference
 
-```
-UrjaSetu/
-├── index.html                          # App entry HTML
-├── package.json                        # Frontend deps & scripts
-├── vite.config.ts                      # Vite build config
-├── tsconfig.json                       # TypeScript config
-├── .oxlintrc.json                      # Oxlint rules (React + TS)
-│
-├── docs/
-│   └── federated_learning_methodology.md   # Full mathematical methodology
-│
-└── src/
-    ├── App.tsx                         # Root router & cinematic transition
-    ├── main.tsx                        # React entry point
-    ├── index.css                       # Global styles & design tokens
-    │
-    ├── components/
-    │   ├── layout/                     # AppShell, Sidebar, Header
-    │   ├── landing/                    # LandingPage + CinematicEarth (Three.js)
-    │   ├── overview/                   # Grid overview map (D3-geo)
-    │   ├── federated/                  # FederatedLearningView (FL Lab)
-    │   ├── experiments/                # ExperimentsView (benchmark charts)
-    │   ├── drift/                      # DriftHealthView (distribution monitoring)
-    │   ├── visualization/              # Shared chart/graph components
-    │   ├── common/                     # Shared UI primitives
-    │   └── placeholders/              # Section scaffold components
-    │
-    ├── constants/
-    │   └── navigation.ts              # Nav items config
-    │
-    ├── types/
-    │   └── fl.ts                      # TypeScript types for FL data schema
-    │
-    ├── data/
-    │   └── federatedExperimentResults.json  # Generated by Python pipeline
-    │
-    ├── utils/                          # Shared utilities
-    │
-    └── fl_pipeline/                    # Python FL backend
-        ├── __init__.py
-        ├── dataset.py                  # Non-IID data generator (5 DISCOMs)
-        ├── models.py                   # MLP-AnomalyNet (NumPy)
-        ├── client.py                   # Regional DISCOM training client
-        ├── server.py                   # FedAvg / FedProx orchestrator
-        ├── baselines.py                # Centralized & Local-Only baselines
-        ├── run_experiment.py           # CLI experiment runner + JSON exporter
-        └── test_fl.py                  # Pytest test suite
-```
+| Port | Protocol | Service | Description |
+|---:|---|---|---|
+| `5173` | HTTP | Vite / React Frontend | Multi-vertical role-gated UI + Replay Mode fallback |
+| `8000` | HTTP / WS | Control Plane (`platform/app.py`) | JWT RBAC REST API, `/ws/stream`, OpenAPI `/docs` |
+| `8100` | HTTP | Sensor & Partition Control (`sensors/control.py`) | Fault injection (`/inject`), partition (`/partition`), `/actuator` |
+| `1883` | MQTT | Eclipse Mosquitto / `amqtt` Fallback | Local telemetry (`urjasetu/#`) & derived edge outputs |
+| `8883` | MQTT/TLS | Eclipse Mosquitto (Docker) | Mutual TLS + topic ACLs (`deploy/mosquitto/acl`) |
+| `8081` | gRPC | Flower Server — Energy (`platform/fl_server.py`) | Energy federated training rounds |
+| `8082` | gRPC | Flower Server — Industrial (`platform/fl_server.py`) | Predictive maintenance FL rounds |
+| `8083` | gRPC | Flower Server — Civic (`platform/fl_server.py`) | Traffic forecast FL rounds |
 
 ---
 
-## 🔒 Privacy & Security
+## Demo RBAC Accounts (Seeded in `config/platform.yaml`)
 
-| Mechanism | Status | Details |
-|---|---|---|
-| Raw Data Isolation | ✅ Implemented | Zero consumer data transmitted across boundaries |
-| L2 Gradient Clipping | ✅ Implemented | `C = 1.0` — bounds update sensitivity |
-| Gaussian DP Noise | ✅ Implemented | `sigma = 0.5`, `delta = 1e-5` |
-| Rényi DP Accounting | ✅ Implemented | Moments Accountant approximation per round |
-| Secure Aggregation (SecAgg) | 🔜 v2 Roadmap | SMPC / Diffie-Hellman mask exchange |
-| Homomorphic Encryption | 🔜 Future | CKKS/BFV (out of current compute scope) |
-
-> **Disclaimer**: Anomaly risk scores identify statistical deviations for forensic audit purposes only. They do not constitute legal proof of theft or grounds for automated consumer disconnection.
+| Username | Password | Role | Permitted Scope |
+|---|---|---|---|
+| `admin` | `urjasetu-platform-admin` | `platform_admin` | Full governance across all verticals, FL, & security |
+| `utility_admin` | `urjasetu-utility-admin` | `utility_admin` | Energy grid, theft cases, Energy FL orchestration |
+| `operator_tex` | `urjasetu-tex-op` | `industry_operator` | Factory `IND-AMR-TEX01` machines, RUL & work orders |
+| `civic_officer` | `urjasetu-civic-auth` | `civic_authority` | Amravati junctions, Webster signals, streetlights & water |
+| `auditor` | `urjasetu-auditor` | `auditor` | Read-only privacy ledger, audit log, attack results, benchmarks |
 
 ---
 
-## 🗺️ Roadmap
+## Documentation Suite
 
-- [x] Non-IID federated dataset simulation for 5 Indian regional grids
-- [x] FedAvg with DP-Gaussian noise mechanism (sigma=0.5, C=1.0)
-- [x] FedProx proximal regularization for non-IID stability
-- [x] Centralized & Local-Only baseline benchmarks (4-way comparison)
-- [x] React dashboard — FL Lab, Experiments, Drift Health views
-- [x] Cinematic 3D Earth landing page (Three.js)
-- [x] Pytest coverage for full pipeline + JSON schema validation
-- [ ] Secure Aggregation (SecAgg v2) — SMPC implementation
-- [ ] Live DISCOM data ingestion API connector
-- [ ] Federated model versioning & rollback UI
-- [ ] Differential privacy budget dashboard visualization
-- [ ] Explainability layer (SHAP / LIME) for anomaly forensics
-
----
-
-## 📖 References
-
-- McMahan et al. (2017) — [Communication-Efficient Learning of Deep Networks from Decentralized Data (FedAvg)](https://arxiv.org/abs/1602.05629)
-- Li et al. (2020) — [Federated Optimization in Heterogeneous Networks (FedProx)](https://arxiv.org/abs/1812.06127)
-- Abadi et al. (2016) — [Deep Learning with Differential Privacy](https://arxiv.org/abs/1607.00133)
-- [India's Digital Personal Data Protection Act, 2023](https://www.meity.gov.in/data-protection-framework)
-- [Full FL Methodology Document](docs/federated_learning_methodology.md)
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome!
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feat/your-feature`
-3. Commit following [Conventional Commits](https://www.conventionalcommits.org/)
-4. Push and open a Pull Request against `main`
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
-
----
-
-<div align="center">
-Built with ⚡ for India's energy future · UrjaSetu v1.0.0
-</div>
+- [System Architecture & Data Boundaries](docs/ARCHITECTURE.md)
+- [Threat Model & Cryptographic Controls](docs/THREAT_MODEL.md)
+- [Multi-Vertical, Edge ONNX, Attack & Scalability Benchmarks](docs/BENCHMARKS.md)
+- [Raspberry Pi 4 / NVIDIA Jetson Hardware Porting Guide](docs/HARDWARE_PORTING.md)
+- [Scope, Assumptions & Honest Limitations](docs/LIMITATIONS.md)
+- [Pitch Deck Brief, Results & PS-06 Coverage Matrix](docs/PITCH_DECK_BRIEF.md)
+- [One-Page Architecture Diagram (SVG)](docs/architecture_onepager.svg)
+- [OpenAPI Schema](docs/openapi.json) · [Postman v2.1 Collection](docs/UrjaSetu_ControlPlane.postman_collection.json) · [HTTPie Examples](docs/httpie_examples.sh)

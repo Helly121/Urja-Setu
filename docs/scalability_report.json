@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-12-15T06:47:17.966319+00:00",
+  "is_simulated": true,
+  "simulated_nodes": 50,
+  "events_ingested": 200,
+  "ingest_total_s": 1.566,
+  "ingest_throughput_events_per_s": 127.75,
+  "onnx_int8_latency_p50_ms": 0.1333,
+  "onnx_int8_latency_p95_ms": 0.263,
+  "api_ingest_latency_p50_ms": 6.61,
+  "api_ingest_latency_p95_ms": 12.76,
+  "api_kpi_read_latency_p50_ms": 4.91,
+  "secagg_ed25519_50_client_round_ms": 194.2,
+  "secagg_server_verify_agg_ms": 4.12,
+  "secagg_50_client_mask_cancel_max_err": 3e-08
+}
