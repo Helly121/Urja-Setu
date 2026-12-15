@@ -21,6 +21,8 @@ from .schemas import (
     FaultCommand,
     FaultInjectionRequest,
     FaultInjectionStatus,
+    PartitionCommand,
+    PartitionRequest,
     Vertical,
 )
 
@@ -136,19 +138,45 @@ class FaultRegistry:
         )
 
 
+class PartitionRegistry:
+    """Thread-safe store tracking simulated network partitions per edge node."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._states: dict[str, bool] = {}
+
+    def set_partition(self, node_id: str, partitioned: bool) -> dict[str, bool]:
+        with self._lock:
+            self._states[node_id] = partitioned
+            return dict(self._states)
+
+    def is_partitioned(self, node_id: str) -> bool:
+        with self._lock:
+            if self._states.get("*", False):
+                return True
+            return self._states.get(node_id, False)
+
+    def snapshot(self) -> dict[str, bool]:
+        with self._lock:
+            return dict(self._states)
+
+
 def create_control_app(
     registry: FaultRegistry | None = None,
     config: PlatformConfig | None = None,
     command_broadcaster: Callable[[FaultCommand], None] | None = None,
+    partition_registry: PartitionRegistry | None = None,
+    partition_broadcaster: Callable[[PartitionCommand], None] | None = None,
 ) -> FastAPI:
-    """Create the FastAPI fault-injection control plane."""
+    """Create the FastAPI fault-injection & network-partition control plane."""
     cfg = config or load_platform_config()
     reg = registry or FaultRegistry(cfg)
+    part_reg = partition_registry or PartitionRegistry()
 
     app = FastAPI(
-        title="UrjaSetu Sensor Fault-Injection Control API",
+        title="UrjaSetu Sensor & Edge Control API",
         version=cfg.platform.schema_version,
-        description="Controls simulated faults across energy, industrial, and civic IoT streams.",
+        description="Controls simulated faults and edge network partitions.",
     )
 
     @app.get("/health")
@@ -157,8 +185,27 @@ def create_control_app(
             "status": "ok",
             "is_simulated": True,
             "active_faults": len(reg.list_active()),
+            "partitioned_nodes": [k for k, v in part_reg.snapshot().items() if v],
             "phase": cfg.platform.phase,
         }
+
+    @app.post("/partition")
+    def set_partition(req: PartitionRequest) -> dict[str, object]:
+        snapshot = part_reg.set_partition(req.node_id, req.partitioned)
+        if partition_broadcaster is not None:
+            partition_broadcaster(
+                PartitionCommand(node_id=req.node_id, partitioned=req.partitioned)
+            )
+        return {
+            "node_id": req.node_id,
+            "partitioned": req.partitioned,
+            "states": snapshot,
+            "is_simulated": True,
+        }
+
+    @app.get("/partition")
+    def get_partitions() -> dict[str, object]:
+        return {"states": part_reg.snapshot(), "is_simulated": True}
 
     @app.post("/inject", response_model=FaultInjectionStatus)
     def inject_fault(req: FaultInjectionRequest) -> FaultInjectionStatus:
@@ -205,8 +252,10 @@ def create_control_app(
     return app
 
 
-def _make_mqtt_broadcaster(cfg: PlatformConfig) -> Callable[[FaultCommand], None] | None:
-    """Best-effort MQTT publisher for broadcasting fault commands to simulator subprocesses."""
+def _make_mqtt_broadcasters(
+    cfg: PlatformConfig,
+) -> tuple[Callable[[FaultCommand], None] | None, Callable[[PartitionCommand], None] | None]:
+    """Best-effort MQTT publishers for fault and partition commands."""
     try:
         import paho.mqtt.client as mqtt
 
@@ -218,23 +267,26 @@ def _make_mqtt_broadcaster(cfg: PlatformConfig) -> Callable[[FaultCommand], None
         client.connect(cfg.mqtt.host, cfg.mqtt.port, keepalive=cfg.mqtt.keepalive_s)
         client.loop_start()
 
-        def _publish(cmd: FaultCommand) -> None:
+        def _publish_fault(cmd: FaultCommand) -> None:
             client.publish(cfg.mqtt.control_topic, cmd.model_dump_json(), qos=cfg.mqtt.qos)
 
-        return _publish
+        def _publish_partition(cmd: PartitionCommand) -> None:
+            client.publish(cfg.mqtt.partition_topic, cmd.model_dump_json(), qos=cfg.mqtt.qos)
+
+        return _publish_fault, _publish_partition
     except Exception:
-        return None
+        return None, None
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entrypoint for serving or invoking the fault-injection API."""
+    """CLI entrypoint for serving or invoking the fault-injection & partition API."""
     cfg = load_platform_config()
     default_url = f"http://127.0.0.1:{cfg.ports.sensor_control_api}"
 
-    parser = argparse.ArgumentParser(description="UrjaSetu Fault-Injection Control CLI")
+    parser = argparse.ArgumentParser(description="UrjaSetu Fault-Injection & Partition Control CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    serve_p = sub.add_parser("serve", help="Run the fault-injection HTTP server")
+    serve_p = sub.add_parser("serve", help="Run the fault-injection & partition HTTP server")
     serve_p.add_argument("--host", default="127.0.0.1")
     serve_p.add_argument("--port", type=int, default=cfg.ports.sensor_control_api)
     serve_p.add_argument("--no-mqtt", action="store_true", help="Disable MQTT command broadcast")
@@ -247,14 +299,26 @@ def main(argv: list[str] | None = None) -> int:
     inj_p.add_argument("--fault", required=True)
     inj_p.add_argument("--duration", type=float, default=30.0)
 
+    part_p = sub.add_parser("partition", help="Toggle simulated uplink partition for an edge node")
+    part_p.add_argument("--api-url", default=default_url)
+    part_p.add_argument("--node-id", required=True, help="Target node_id or '*' for all")
+    part_p.add_argument("--state", required=True, choices=["on", "off"])
+
     list_p = sub.add_parser("list", help="List currently active faults")
     list_p.add_argument("--api-url", default=default_url)
 
     args = parser.parse_args(argv)
 
     if args.command == "serve":
-        broadcaster = None if args.no_mqtt else _make_mqtt_broadcaster(cfg)
-        app = create_control_app(config=cfg, command_broadcaster=broadcaster)
+        if args.no_mqtt:
+            fault_pub, part_pub = None, None
+        else:
+            fault_pub, part_pub = _make_mqtt_broadcasters(cfg)
+        app = create_control_app(
+            config=cfg,
+            command_broadcaster=fault_pub,
+            partition_broadcaster=part_pub,
+        )
         uvicorn.run(app, host=args.host, port=args.port, log_level="info")
         return 0
 
@@ -267,6 +331,16 @@ def main(argv: list[str] | None = None) -> int:
             "duration": args.duration,
         }
         resp = httpx.post(f"{args.api_url.rstrip('/')}/inject", json=payload, timeout=5.0)
+        resp.raise_for_status()
+        print(resp.text)
+        return 0
+
+    if args.command == "partition":
+        payload = {
+            "node_id": args.node_id,
+            "partitioned": args.state == "on",
+        }
+        resp = httpx.post(f"{args.api_url.rstrip('/')}/partition", json=payload, timeout=5.0)
         resp.raise_for_status()
         print(resp.text)
         return 0

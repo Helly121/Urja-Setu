@@ -28,3 +28,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+
+# UrjaSetu Phase 1-2 runtime buffers & optional downloaded datasets
+edge/buffers/
+data/cmapss/

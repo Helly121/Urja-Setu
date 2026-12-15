@@ -1,0 +1,24 @@
+# Constrained Raspberry Pi 4 Edge Node Image for UrjaSetu (Phase 2)
+FROM python:3.11-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY config ./config
+COPY src/fl_pipeline ./src/fl_pipeline
+COPY sensors ./sensors
+COPY edge ./edge
+
+CMD ["python", "-m", "edge.node", "--node-id", "NR"]

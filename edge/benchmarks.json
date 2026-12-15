@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-12-15T05:25:56.437513+00:00",
+  "is_simulated": true,
+  "resource_profile": {
+    "profile_name": "raspberry-pi-4-sim",
+    "cpus": 1.0,
+    "mem_limit_mb": 512,
+    "soft_cpu_threads": 1
+  },
+  "latency_budget_ms_p95": 20.0,
+  "timed_runs_per_model": 500,
+  "models": {
+    "energy": {
+      "input_dim": 30,
+      "fp32_path": "edge/models/energy_anomaly_fp32.onnx",
+      "int8_path": "edge/models/energy_anomaly_int8.onnx",
+      "fp32_max_abs_diff_vs_source": 0.0,
+      "fp32": {
+        "size_kb": 17.33,
+        "p50_ms": 0.0455,
+        "p95_ms": 0.0544,
+        "mean_ms": 0.047
+      },
+      "int8": {
+        "size_kb": 7.55,
+        "p50_ms": 0.0545,
+        "p95_ms": 0.0668,
+        "mean_ms": 0.0568
+      },
+      "size_reduction_pct": 56.43,
+      "passes_latency_budget": true
+    },
+    "industrial": {
+      "input_dim": 16,
+      "fp32_path": "edge/models/industrial_anomaly_fp32.onnx",
+      "int8_path": "edge/models/industrial_anomaly_int8.onnx",
+      "fp32_max_abs_diff_vs_source": 0.0,
+      "fp32": {
+        "size_kb": 13.83,
+        "p50_ms": 0.045,
+        "p95_ms": 0.0536,
+        "mean_ms": 0.0465
+      },
+      "int8": {
+        "size_kb": 6.68,
+        "p50_ms": 0.0541,
+        "p95_ms": 0.0653,
+        "mean_ms": 0.0559
+      },
+      "size_reduction_pct": 51.7,
+      "passes_latency_budget": true
+    },
+    "civic": {
+      "input_dim": 12,
+      "fp32_path": "edge/models/civic_anomaly_fp32.onnx",
+      "int8_path": "edge/models/civic_anomaly_int8.onnx",
+      "fp32_max_abs_diff_vs_source": 0.0,
+      "fp32": {
+        "size_kb": 12.83,
+        "p50_ms": 0.045,
+        "p95_ms": 0.0548,
+        "mean_ms": 0.0466
+      },
+      "int8": {
+        "size_kb": 6.42,
+        "p50_ms": 0.0545,
+        "p95_ms": 0.0673,
+        "mean_ms": 0.0573
+      },
+      "size_reduction_pct": 49.96,
+      "passes_latency_budget": true
+    }
+  }
+}

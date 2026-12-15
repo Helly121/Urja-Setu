@@ -42,6 +42,52 @@ class MqttConfig(BaseModel):
     topic_prefix: str
     topic_template: str
     control_topic: str
+    partition_topic: str = "urjasetu/control/partition"
+
+
+class EdgeResourceBudgetConfig(BaseModel):
+    profile_name: str
+    cpus: float
+    mem_limit_mb: int
+    soft_cpu_threads: int
+
+
+class EdgeThresholdsConfig(BaseModel):
+    energy_anomaly_score: float
+    industrial_anomaly_score: float
+    civic_anomaly_score: float
+
+
+class EdgeBenchmarkConfig(BaseModel):
+    warmup_runs: int
+    timed_runs: int
+    latency_budget_ms_p95: float
+
+
+class EdgeNodeTargetConfig(BaseModel):
+    node_id: str
+    vertical: str
+
+
+class EdgeConfig(BaseModel):
+    models_dir: str
+    benchmarks_path: str
+    sqlite_dir: str
+    output_topic_template: str
+    heartbeat_topic_template: str
+    model_update_topic_template: str
+    subscribe_topic_template: str
+    energy_window_size: int
+    industrial_window_size: int
+    civic_window_size: int
+    heartbeat_interval_s: float
+    replay_interval_s: float
+    replay_batch_size: int
+    model_version: str
+    resource_budget: EdgeResourceBudgetConfig
+    thresholds: EdgeThresholdsConfig
+    benchmark: EdgeBenchmarkConfig
+    default_nodes: list[EdgeNodeTargetConfig]
 
 
 class DifferentialPrivacyConfig(BaseModel):
@@ -202,6 +248,7 @@ class PlatformConfig(BaseModel):
     platform: PlatformMetaConfig
     ports: PortsConfig
     mqtt: MqttConfig
+    edge: EdgeConfig
     differential_privacy: DifferentialPrivacyConfig
     verticals: VerticalsConfig
     raw: dict[str, Any] = Field(default_factory=dict, exclude=True)

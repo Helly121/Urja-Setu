@@ -1,4 +1,15 @@
-# UrjaSetu Phase 1+ Local Container Stack
+# UrjaSetu Phase 1-2 Local Container Stack
+x-edge-rpi4: &edge-rpi4
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile.edge
+  cpus: "1.0"
+  mem_limit: 512m
+  depends_on:
+    mosquitto:
+      condition: service_healthy
+  restart: unless-stopped
+
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0
@@ -15,21 +26,33 @@ services:
       timeout: 5s
       retries: 3
 
-  # Phase 1 Sensor Control API & Simulators (optional container profile)
-  # sensors-control:
-  #   build: ..
-  #   command: python -m sensors.control --serve
-  #   ports:
-  #     - "8100:8100"
-  #   depends_on:
-  #     - mosquitto
+  edge-energy-nr:
+    <<: *edge-rpi4
+    command: ["python", "-m", "edge.node", "--node-id", "NR", "--mqtt-host", "mosquitto"]
 
-  # Phase 2 Placeholder: Edge AI Inference & Local FL Client Runtime
-  # edge-runtime:
-  #   build: ..
-  #   command: python -m edge.main
-  #   depends_on:
-  #     - mosquitto
+  edge-energy-wr:
+    <<: *edge-rpi4
+    command: ["python", "-m", "edge.node", "--node-id", "WR", "--mqtt-host", "mosquitto"]
+
+  edge-energy-sr:
+    <<: *edge-rpi4
+    command: ["python", "-m", "edge.node", "--node-id", "SR", "--mqtt-host", "mosquitto"]
+
+  edge-industrial-tex01:
+    <<: *edge-rpi4
+    command: ["python", "-m", "edge.node", "--node-id", "IND-AMR-TEX01", "--mqtt-host", "mosquitto"]
+
+  edge-industrial-cold02:
+    <<: *edge-rpi4
+    command: ["python", "-m", "edge.node", "--node-id", "IND-AMR-COLD02", "--mqtt-host", "mosquitto"]
+
+  edge-civic-rajkamal:
+    <<: *edge-rpi4
+    command: ["python", "-m", "edge.node", "--node-id", "JNC-RAJKAMAL", "--mqtt-host", "mosquitto"]
+
+  edge-civic-irwin:
+    <<: *edge-rpi4
+    command: ["python", "-m", "edge.node", "--node-id", "JNC-IRWIN", "--mqtt-host", "mosquitto"]
 
   # Phase 3 Placeholder: FastAPI Control Plane & FL Coordinator
   # platform-api:

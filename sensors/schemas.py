@@ -108,6 +108,21 @@ class FaultCommand(BaseModel):
     issued_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class PartitionRequest(BaseModel):
+    """Request payload for POST /partition network-partition demo switch."""
+
+    node_id: str = Field(..., min_length=1, description="Target edge node_id or '*' for all nodes")
+    partitioned: bool = Field(..., description="True to cut uplink, False to restore uplink")
+
+
+class PartitionCommand(BaseModel):
+    """Control-plane MQTT command toggling simulated uplink partition on edge nodes."""
+
+    node_id: str
+    partitioned: bool
+    issued_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 def build_telemetry_topic(
     vertical: Vertical,
     node_id: str,

@@ -4,7 +4,7 @@
 
 platform:
   name: UrjaSetu
-  phase: 1
+  phase: 2
   simulation_mode: true
   seed: 42
   schema_version: "1.0.0"
@@ -26,6 +26,51 @@ mqtt:
   topic_prefix: "urjasetu"
   topic_template: "{prefix}/{vertical}/{node_id}/{device_id}/telemetry"
   control_topic: "urjasetu/control/fault"
+  partition_topic: "urjasetu/control/partition"
+
+edge:
+  models_dir: "edge/models"
+  benchmarks_path: "edge/benchmarks.json"
+  sqlite_dir: "edge/buffers"
+  output_topic_template: "{prefix}/{vertical}/{node_id}/edge-output"
+  heartbeat_topic_template: "{prefix}/{vertical}/{node_id}/heartbeat"
+  model_update_topic_template: "{prefix}/{vertical}/{node_id}/model-update"
+  subscribe_topic_template: "{prefix}/{vertical}/{node_id}/+/telemetry"
+  energy_window_size: 24
+  industrial_window_size: 16
+  civic_window_size: 12
+  heartbeat_interval_s: 5.0
+  replay_interval_s: 1.5
+  replay_batch_size: 50
+  model_version: "edge-onnx-int8-v1"
+  resource_budget:
+    profile_name: "raspberry-pi-4-sim"
+    cpus: 1.0
+    mem_limit_mb: 512
+    soft_cpu_threads: 1
+  thresholds:
+    energy_anomaly_score: 0.55
+    industrial_anomaly_score: 0.55
+    civic_anomaly_score: 0.55
+  benchmark:
+    warmup_runs: 30
+    timed_runs: 500
+    latency_budget_ms_p95: 20.0
+  default_nodes:
+    - node_id: "NR"
+      vertical: "energy"
+    - node_id: "WR"
+      vertical: "energy"
+    - node_id: "SR"
+      vertical: "energy"
+    - node_id: "IND-AMR-TEX01"
+      vertical: "industrial"
+    - node_id: "IND-AMR-COLD02"
+      vertical: "industrial"
+    - node_id: "JNC-RAJKAMAL"
+      vertical: "civic"
+    - node_id: "JNC-IRWIN"
+      vertical: "civic"
 
 differential_privacy:
   clipping_norm_C: 1.0

@@ -86,13 +86,12 @@ def run_broker_only(cfg: PlatformConfig) -> int:
 
 def run_local(
     *,
-    sim_only: bool = True,
+    sim_only: bool = False,
     external_broker: bool = False,
     duration_s: float | None = None,
     interval_s: float | None = None,
 ) -> int:
-    """Start all Phase 1 components as plain subprocesses."""
-    del sim_only  # Phase 1 runs simulated sensors + control API + broker
+    """Start Phase 1 simulators + (unless sim_only) Phase 2 edge node subprocesses."""
     cfg = load_platform_config()
     procs: list[tuple[str, subprocess.Popen[bytes]]] = []
 
@@ -136,13 +135,36 @@ def run_local(
             p = subprocess.Popen(cmd, cwd=str(ROOT))
             procs.append((f"sim-{vertical}", p))
 
-        print("\n" + "=" * 68, flush=True)
-        print(" UrjaSetu Phase 1 — Simulated IoT Sensor Layer (ALL DATA SIMULATED)", flush=True)
+        # 4. Start Phase 2 Edge Node subprocesses unless --sim-only
+        edge_nodes_started: list[str] = []
+        if not sim_only:
+            for target in cfg.edge.default_nodes:
+                ecmd = [
+                    sys.executable,
+                    "-m",
+                    "edge.node",
+                    "--node-id",
+                    target.node_id,
+                    "--vertical",
+                    target.vertical,
+                ]
+                if duration_s is not None:
+                    ecmd.extend(["--duration", str(duration_s)])
+                ep = subprocess.Popen(ecmd, cwd=str(ROOT))
+                procs.append((f"edge-{target.node_id}", ep))
+                edge_nodes_started.append(f"{target.node_id}({target.vertical})")
+
+        print("\n" + "=" * 72, flush=True)
+        print(" UrjaSetu Local Orchestrator (ALL SENSOR DATA SIMULATED)", flush=True)
         print(f" MQTT Broker : {cfg.mqtt.host}:{cfg.mqtt.port} (topic: {cfg.mqtt.topic_prefix}/#)", flush=True)
         print(f" Control API : http://127.0.0.1:{cfg.ports.sensor_control_api}/docs", flush=True)
         print(" Verticals   : energy (20 meters), industrial (9 machines), civic (12 devices)", flush=True)
+        if edge_nodes_started:
+            print(f" Edge Nodes  : {len(edge_nodes_started)} processes -> {', '.join(edge_nodes_started)}", flush=True)
+        else:
+            print(" Edge Nodes  : disabled (--sim-only)", flush=True)
         print(" Press Ctrl+C to stop all subprocesses.", flush=True)
-        print("=" * 68 + "\n", flush=True)
+        print("=" * 72 + "\n", flush=True)
 
         start = time.monotonic()
         while True:
@@ -184,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_broker_only(cfg)
 
     return run_local(
-        sim_only=args.sim_only or True,
+        sim_only=args.sim_only,
         external_broker=args.external_broker,
         duration_s=args.duration,
         interval_s=args.interval,
