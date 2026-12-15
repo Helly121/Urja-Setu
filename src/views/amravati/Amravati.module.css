@@ -41,60 +41,59 @@
   }
 }
 
-/* Scoped Leaflet real-map styles (M2) */
+/* Scoped Leaflet real-map styles (White-mode basemap matching reference) */
 .leafletHost {
   width: 100%;
   height: 100%;
-  background: #040912;
+  background: #f1f5f9;
   border-radius: 0.5rem;
 }
 
 .leafletHost :global(.leaflet-container) {
-  background: #040912;
+  background: #f1f5f9;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Muted dark theme styling for keyless OpenStreetMap tiles */
 .leafletHost :global(.leaflet-tile-pane) {
-  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(35%);
+  filter: saturate(88%) contrast(103%) brightness(102%);
 }
 
 .leafletHost :global(.leaflet-bar a) {
-  background-color: #07111f;
-  color: #e2e8f0;
-  border-color: #1e3a5f;
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
 }
 
 .leafletHost :global(.leaflet-bar a:hover) {
-  background-color: #0d233d;
-  color: #ffffff;
+  background-color: #f1f5f9;
+  color: #020617;
 }
 
 .leafletHost :global(.leaflet-control-attribution) {
-  background: rgba(5, 11, 20, 0.85) !important;
-  color: #94a3b8 !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #334155 !important;
   font-size: 10px !important;
   padding: 2px 6px !important;
 }
 
 .leafletHost :global(.leaflet-control-attribution a) {
-  color: #38bdf8 !important;
+  color: #0284c7 !important;
 }
 
 .leafletHost :global(.leaflet-control-scale-line) {
-  background: rgba(5, 11, 20, 0.82);
-  border-color: #94a3b8;
-  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.9);
+  border-color: #0f172a;
+  color: #0f172a;
   font-family: 'JetBrains Mono', monospace;
   font-size: 9.5px;
 }
 
 .leafletMarkerWrap {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  transform: translate(-50%, -14px);
+  justify-content: center;
+  transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: pointer;
 }
@@ -169,18 +168,26 @@
 }
 
 .leafletNamePill {
-  margin-top: 3px;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgba(7, 17, 31, 0.93);
-  border: 1px solid #1e3a5f;
-  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
   font-size: 10.5px;
   font-weight: 600;
   white-space: nowrap;
   line-height: 1.3;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
   pointer-events: none;
+}
+
+.leafletNamePillTop {
+  top: auto;
+  bottom: calc(100% + 5px);
 }
 
 .leafletDistrictHoverPill {
@@ -196,19 +203,21 @@
   transform: translate(-50%, -50%);
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(7, 17, 31, 0.95);
-  border: 1px solid #2b4c73;
-  color: #f8fafc;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  color: #0f172a;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
   cursor: pointer;
 }
 
 .leafletBufferChip {
-  margin-top: 2px;
+  position: absolute;
+  top: -8px;
+  left: calc(100% + 4px);
   padding: 0 4px;
   border-radius: 3px;
   background: rgba(5, 12, 22, 0.92);
@@ -221,7 +230,10 @@
 }
 
 .leafletActedChip {
-  margin-top: 2px;
+  position: absolute;
+  top: calc(100% + 22px);
+  left: 50%;
+  transform: translateX(-50%);
   padding: 1px 6px;
   border-radius: 4px;
   background: rgba(5, 12, 22, 0.95);
