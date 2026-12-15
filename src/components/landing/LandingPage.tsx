@@ -1,12 +1,18 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react';
 import { ArrowRight, Info } from 'lucide-react';
 import { UrjaSetuLogo } from '../common/UrjaSetuLogo';
-import { CinematicEarth, type CinematicEarthHandle } from './CinematicEarth';
+import type { CinematicEarthHandle } from './CinematicEarth';
 import { HowItWorksModal } from './HowItWorksModal';
 import { PrivacyModal } from './PrivacyModal';
+import { RoleAccessModal } from './RoleAccessModal';
+import type { AuthSession } from '../../types/platform';
+
+const CinematicEarth = lazy(() =>
+  import('./CinematicEarth').then((m) => ({ default: m.CinematicEarth })),
+);
 
 interface LandingPageProps {
-  onExplore: () => void;
+  onExplore: (session?: AuthSession) => void;
 }
 
 // Animated orbital ring drawn with CSS custom properties
@@ -139,7 +145,7 @@ const EnterGridButton: React.FC<{
           className="font-mono text-[11px] tracking-[0.22em] uppercase transition-colors duration-300"
           style={{ color: hovered || isEntering ? '#38BDF8' : '#64748B' }}
         >
-          {isEntering ? 'ENTERING...' : "Explore India's Grid"}
+          {isEntering ? 'ENTERING...' : 'Explore Fabric'}
         </span>
         {/* Thin underline energy trail */}
         <span
@@ -203,6 +209,7 @@ const MissionLink: React.FC<{ onClick: () => void }> = ({ onClick }) => {
 export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showRoleModal, setShowRoleModal] = useState(false);
   const [isEntering, setIsEntering] = useState(false);
 
   const earthRef = useRef<CinematicEarthHandle>(null);
@@ -220,26 +227,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
     return () => mq.removeEventListener('change', handler);
   }, []);
 
-  const handleEnterGrid = useCallback(() => {
-    if (isEntering) return; // prevent double-fire
-    setIsEntering(true);
+  const launchDashboardWithSession = useCallback(
+    (session?: AuthSession) => {
+      if (isEntering) return;
+      setIsEntering(true);
+      setShowRoleModal(false);
 
-    const doExplore = () => {
-      // Small breathe before switching route so the overlay is fully opaque
-      setTimeout(onExplore, 80);
-    };
+      const doExplore = () => {
+        setTimeout(() => onExplore(session), 80);
+      };
 
-    if (earthRef.current) {
-      earthRef.current.enterGrid(doExplore);
-    } else {
-      // No globe ref — graceful fallback (crossfade)
-      if (prefersReducedMotion) {
+      if (earthRef.current) {
+        earthRef.current.enterGrid(doExplore);
+      } else if (prefersReducedMotion) {
         doExplore();
       } else {
-        setTimeout(doExplore, 500);
+        setTimeout(doExplore, 450);
       }
-    }
-  }, [isEntering, onExplore, prefersReducedMotion]);
+    },
+    [isEntering, onExplore, prefersReducedMotion],
+  );
+
+  const handleEnterGrid = useCallback(() => {
+    if (isEntering) return;
+    setShowRoleModal(true);
+  }, [isEntering]);
 
   // Keyboard shortcut — Enter/Space on the page if button is focused via keyboard
   useEffect(() => {
@@ -317,17 +329,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
               <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-[#071324] border border-[#162C4A] shadow-sm">
                 <span className="flex h-1.5 w-1.5 rounded-full bg-[#38BDF8] animate-pulse" />
                 <span className="text-[10px] font-mono font-semibold tracking-wider text-[#38BDF8] uppercase">
-                  Privacy-Preserving Grid Intelligence
+                  UrjaSetu • Privacy-Preserving Edge AI Fabric
                 </span>
               </div>
 
               {/* Headline */}
               <div className="space-y-3">
-                <h1 className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight text-white leading-[1.08]">
-                  India's Power Grid. Smarter Together.
+                <h1 className="font-display text-4xl sm:text-5xl xl:text-5xl font-bold tracking-tight text-white leading-[1.08]">
+                  Privacy-Preserving Edge AI for Energy, Industry &amp; Cities.
                 </h1>
                 <p className="font-sans text-sm sm:text-base text-slate-400 leading-relaxed max-w-xl font-normal">
-                  Explore grid intelligence, detect anomalies, and understand how federated learning helps protect electricity infrastructure — while keeping regional data local.
+                  Real-time ONNX Edge inference, Differential Privacy + X25519 Secure Aggregation, predictive maintenance, smart-city traffic control, and grid intelligence — with zero raw data exposure.
                 </p>
               </div>
 
@@ -346,21 +358,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
               {/* Value indicators */}
               <div className="grid grid-cols-3 gap-4 pt-2 border-t border-[#12233A] max-w-lg">
                 <div>
-                  <div className="font-mono text-xs font-bold text-[#B8FF65]">5 GRIDS</div>
+                  <div className="font-mono text-xs font-bold text-[#B8FF65]">3 VERTICALS</div>
                   <div className="text-[11px] text-slate-500 font-sans mt-0.5">
-                    Synchronous Mesh
+                    Energy · IIoT · Civic
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-xs font-bold text-[#38BDF8]">ε ≈ 10</div>
+                  <div className="font-mono text-xs font-bold text-[#38BDF8]">DP + SECAGG</div>
                   <div className="text-[11px] text-slate-500 font-sans mt-0.5">
-                    DP Privacy Budget
+                    X25519 + Ed25519 Signed
                   </div>
                 </div>
                 <div>
                   <div className="font-mono text-xs font-bold text-white">0 RAW DATA</div>
                   <div className="text-[11px] text-slate-500 font-sans mt-0.5">
-                    Local-Only Compute
+                    ONNX INT8 on Edge
                   </div>
                 </div>
               </div>
@@ -381,13 +393,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
               </div>
 
               <div className="relative w-full h-full z-10">
-                <CinematicEarth
-                  ref={earthRef}
-                  onEnterComplete={() => {
-                    // onEnterComplete fires just before the route switch
-                    // We already handle timing in handleEnterGrid via earthRef.current.enterGrid
-                  }}
-                />
+                <Suspense
+                  fallback={
+                    <div className="w-full h-full flex items-center justify-center text-xs font-mono text-slate-500">
+                      Initializing 3D Edge Fabric Globe...
+                    </div>
+                  }
+                >
+                  <CinematicEarth
+                    ref={earthRef}
+                    onEnterComplete={() => {}}
+                  />
+                </Suspense>
               </div>
             </div>
           </div>
@@ -424,6 +441,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
         isOpen={showPrivacy}
         onClose={() => setShowPrivacy(false)}
         onExplore={handleEnterGrid}
+      />
+
+      <RoleAccessModal
+        isOpen={showRoleModal}
+        onClose={() => setShowRoleModal(false)}
+        onAuthenticated={launchDashboardWithSession}
       />
     </>
   );

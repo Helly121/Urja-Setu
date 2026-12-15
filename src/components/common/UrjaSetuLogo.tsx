@@ -73,7 +73,7 @@ export const UrjaSetuLogo: React.FC<UrjaSetuLogoProps> = ({
         type="button"
         onClick={onClick}
         className={`group flex items-center justify-center p-1 rounded-md transition-all text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8] ${className}`}
-        title="UrjaSetu (ऊर्जाSetu) — India's Federated Grid Intelligence"
+        title="UrjaSetu: Privacy-Preserving Edge AI Fabric for Energy, Industry and Cities"
         aria-label="UrjaSetu Logo"
       >
         {renderGlyph()}
@@ -124,7 +124,7 @@ export const UrjaSetuLogo: React.FC<UrjaSetuLogoProps> = ({
           <span
             className={`font-mono text-slate-400 font-medium tracking-wider uppercase mt-1 select-none truncate ${currentTextSize.desc}`}
           >
-            India's Federated Grid Intelligence
+            Privacy-Preserving Edge AI Fabric • Energy, Industry & Cities
           </span>
         )}
       </div>

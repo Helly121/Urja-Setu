@@ -2,17 +2,30 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { LandingPage } from './components/landing/LandingPage';
 import { NAV_ITEMS, ROUTE_ALIASES } from './constants/navigation';
+import { DEMO_ACCOUNTS, getDefaultRouteForRoleAndVertical } from './services/rbac';
 import type { NavItemId } from './types';
+import type { AuthSession } from './types/platform';
 
-/**
- * App — top-level router and transition orchestrator with browser hash history support.
- *
- * Supports:
- *  - Direct dashboard deep-linking (e.g. /#/india-grid-explorer) and page refresh preservation
- *  - Native browser Back and Forward navigation via hashchange events
- *  - High-performance cinematic transition from Landing to Dashboard using an overlay veil
- *  - Route aliases for backward compatibility
- */
+const DEFAULT_FALLBACK_SESSION: AuthSession = {
+  accessToken: 'replay-offline-admin',
+  username: DEMO_ACCOUNTS[0].username,
+  role: DEMO_ACCOUNTS[0].role,
+  allowedVerticals: DEMO_ACCOUNTS[0].allowedVerticals,
+  allowedNodes: DEMO_ACCOUNTS[0].allowedNodes,
+  isReplayMode: true,
+  selectedVertical: 'all',
+};
+
+function loadInitialSession(): AuthSession {
+  if (typeof window === 'undefined') return DEFAULT_FALLBACK_SESSION;
+  try {
+    const raw = window.sessionStorage.getItem('urjasetu_auth_session');
+    if (raw) return JSON.parse(raw) as AuthSession;
+  } catch {
+    // ignore storage failures
+  }
+  return DEFAULT_FALLBACK_SESSION;
+}
 
 function parseRoute(): { view: 'landing' | 'app'; activeItem: NavItemId } {
   if (typeof window === 'undefined') {
@@ -23,18 +36,15 @@ function parseRoute(): { view: 'landing' | 'app'; activeItem: NavItemId } {
     return { view: 'landing', activeItem: 'india-grid-explorer' };
   }
 
-  // Check if it's a valid nav ID
   const validNavIds = NAV_ITEMS.map((item) => item.id);
   if (validNavIds.includes(rawHash as NavItemId)) {
     return { view: 'app', activeItem: rawHash as NavItemId };
   }
 
-  // Check route aliases for backward compatibility
   if (ROUTE_ALIASES[rawHash]) {
     return { view: 'app', activeItem: ROUTE_ALIASES[rawHash] as NavItemId };
   }
 
-  // Legacy 'dashboard' route → map to explorer
   if (rawHash === 'dashboard') {
     return { view: 'app', activeItem: 'india-grid-explorer' };
   }
@@ -44,44 +54,71 @@ function parseRoute(): { view: 'landing' | 'app'; activeItem: NavItemId } {
 
 export function App() {
   const [routeState, setRouteState] = useState(parseRoute);
+  const [session, setSession] = useState<AuthSession>(loadInitialSession);
   const { view, activeItem } = routeState;
-
-  // DOM ref for the full-viewport veil element — updated via className, never via React state,
-  // so the transition never triggers an extra re-render at a critical moment.
   const veilRef = useRef<HTMLDivElement>(null);
 
-  // Synchronize route changes from browser navigation (Back / Forward)
   useEffect(() => {
     const handleHashChange = () => {
-      const nextRoute = parseRoute();
-      setRouteState(nextRoute);
+      setRouteState(parseRoute());
     };
-
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const handleExplore = useCallback(() => {
-    const veil = veilRef.current;
-
-    // 1. Activate the veil (CSS transition handles the opacity animation)
-    if (veil) {
-      veil.classList.add('visible');
+  const persistSession = useCallback((nextSession: AuthSession) => {
+    setSession(nextSession);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem('urjasetu_auth_session', JSON.stringify(nextSession));
+      } catch {
+        // ignore storage failures
+      }
     }
+  }, []);
 
-    // 2. Switch view after one rAF so the veil paint lands before the DOM swap
-    requestAnimationFrame(() => {
-      setRouteState({ view: 'app', activeItem: 'india-grid-explorer' });
-      window.location.hash = '#/india-grid-explorer';
-
-      // 3. Lift the veil once the dashboard has mounted (two frames + small buffer)
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          if (veil) veil.classList.remove('visible');
-        }, 180);
-      });
+  const handleReplayDetected = useCallback(() => {
+    setSession((prev) => {
+      if (prev.isReplayMode) return prev;
+      const updated = { ...prev, isReplayMode: true };
+      try {
+        window.sessionStorage.setItem('urjasetu_auth_session', JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
     });
   }, []);
+
+  const handleExplore = useCallback(
+    (incomingSession?: AuthSession) => {
+      const nextSession = incomingSession ?? session;
+      if (incomingSession) {
+        persistSession(incomingSession);
+      }
+      const targetRoute = getDefaultRouteForRoleAndVertical(
+        nextSession.role,
+        nextSession.selectedVertical,
+      );
+
+      const veil = veilRef.current;
+      if (veil) {
+        veil.classList.add('visible');
+      }
+
+      requestAnimationFrame(() => {
+        setRouteState({ view: 'app', activeItem: targetRoute });
+        window.location.hash = `#/${targetRoute}`;
+
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            if (veil) veil.classList.remove('visible');
+          }, 180);
+        });
+      });
+    },
+    [persistSession, session],
+  );
 
   const handleSelectItem = useCallback((id: NavItemId) => {
     setRouteState({ view: 'app', activeItem: id });
@@ -95,7 +132,6 @@ export function App() {
 
   return (
     <>
-      {/* Full-viewport dark cinematic veil — sits above everything during transition */}
       <div ref={veilRef} className="cinematic-veil" aria-hidden="true" />
 
       {view === 'landing' ? (
@@ -105,6 +141,8 @@ export function App() {
           activeItem={activeItem}
           onSelectItem={handleSelectItem}
           onReturnToLanding={handleReturnToLanding}
+          session={session}
+          onReplayDetected={handleReplayDetected}
         />
       )}
     </>

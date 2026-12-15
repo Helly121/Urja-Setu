@@ -7,23 +7,68 @@ import {
   SearchCheck,
   Database,
   Sliders,
+  Server,
+  Radio,
+  Factory,
+  TrafficCone,
+  CheckSquare,
+  ShieldAlert,
+  Gauge,
 } from 'lucide-react';
 import type { NavItem } from '../types';
 import { formatEpsilon, formatRoundStatus } from '../data/projectFacts';
 
-// Simplified primary navigation — focused on core features
 export const NAV_ITEMS: NavItem[] = [
-  // Core Experience: India Grid Explorer
+  {
+    id: 'edge-fleet',
+    label: 'Edge Fleet',
+    shortLabel: 'Fleet',
+    section: 'CORE',
+    icon: Server,
+    badge: 'PI-4',
+    description: 'Autonomous edge nodes: CPU, RAM, latency, ONNX INT8 & network partition toggle',
+  },
+  {
+    id: 'live-operations',
+    label: 'Live Operations',
+    shortLabel: 'Live Ops',
+    section: 'CORE',
+    icon: Radio,
+    badge: 'WS',
+    description: 'WebSocket live derived telemetry & fault alert stream across permitted verticals',
+  },
   {
     id: 'india-grid-explorer',
     label: 'India Grid Explorer',
-    shortLabel: 'Explorer',
+    shortLabel: 'Energy Grid',
     section: 'CORE',
     icon: Globe,
     description: 'Interactive India power grid with state selection and regional intelligence',
   },
-
-  // Intelligence & Analytics
+  {
+    id: 'industrial-health',
+    label: 'Industrial Health',
+    shortLabel: 'Industry',
+    section: 'OPERATIONS',
+    icon: Factory,
+    description: 'Amravati MIDC machine twins, vibration/temp trends, RUL gauge & work orders',
+  },
+  {
+    id: 'smart-city',
+    label: 'Smart City',
+    shortLabel: 'Civic',
+    section: 'OPERATIONS',
+    icon: TrafficCone,
+    description: 'Amravati junction map, Webster signal plans, streetlights & water scheduling',
+  },
+  {
+    id: 'decisions',
+    label: 'Decisions & Actuators',
+    shortLabel: 'Decisions',
+    section: 'OPERATIONS',
+    icon: CheckSquare,
+    description: 'Proposed/approved/executed actions with feature explanations and approval flow',
+  },
   {
     id: 'anomaly-intelligence',
     label: 'Anomaly Intelligence',
@@ -35,11 +80,11 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: 'federated-learning',
     label: 'Federated Learning',
-    shortLabel: 'FL Engine',
+    shortLabel: 'FL Lab',
     section: 'INTELLIGENCE',
     icon: Share2,
     badge: formatRoundStatus(),
-    description: 'Participating clients, training rounds, and aggregation status',
+    description: 'Live Flower gRPC training or 20-round replay across Energy, Industry & Civic',
   },
   {
     id: 'experiments',
@@ -47,7 +92,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Experiments',
     section: 'INTELLIGENCE',
     icon: FlaskConical,
-    description: 'Model configurations, metrics, and performance comparisons',
+    description: 'Multi-vertical benchmarks, metrics, and paradigm comparisons',
   },
   {
     id: 'state-analysis',
@@ -57,8 +102,23 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Activity,
     description: 'City-level analysis with anomaly scores and regional insights',
   },
-
-  // Trust & Monitoring
+  {
+    id: 'privacy-security-center',
+    label: 'Privacy & Security Center',
+    shortLabel: 'Security',
+    section: 'MONITORING',
+    icon: ShieldAlert,
+    badge: 'X25519',
+    description: 'Per-vertical epsilon ledger, SecAgg visualizer, Ed25519 audit verifier & attack results',
+  },
+  {
+    id: 'impact-kpis',
+    label: 'Impact KPIs',
+    shortLabel: 'KPIs',
+    section: 'MONITORING',
+    icon: Gauge,
+    description: 'Downtime avoided, delay reduction, energy saved & raw bytes kept off-wire',
+  },
   {
     id: 'trust-model-health',
     label: 'Trust & Model Health',
@@ -76,15 +136,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: SearchCheck,
     description: 'Detailed cases and exportable findings',
   },
-
-  // System (Secondary)
   {
     id: 'data-sources',
     label: 'Data Sources',
     shortLabel: 'Sources',
     section: 'SYSTEM',
     icon: Database,
-    description: 'Synthetic DISCOM connectors & test stream schemas',
+    description: 'Synthetic DISCOM, IIoT & civic connectors and schemas',
   },
   {
     id: 'settings',
@@ -96,13 +154,23 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-// Backward compatibility mapping for existing routes
 export const ROUTE_ALIASES: Record<string, string> = {
-  'overview': 'india-grid-explorer',
+  overview: 'india-grid-explorer',
   'grid-regions': 'india-grid-explorer',
   'meter-intelligence': 'anomaly-intelligence',
   'fl-lab': 'federated-learning',
-  'privacy-security': 'trust-model-health',
+  'privacy-security': 'privacy-security-center',
+  'security-center': 'privacy-security-center',
+  security: 'privacy-security-center',
   'drift-health': 'trust-model-health',
-  'reports': 'investigations',
+  reports: 'investigations',
+  fleet: 'edge-fleet',
+  live: 'live-operations',
+  'live-ops': 'live-operations',
+  industrial: 'industrial-health',
+  'predictive-maintenance': 'industrial-health',
+  civic: 'smart-city',
+  amravati: 'smart-city',
+  actions: 'decisions',
+  kpis: 'impact-kpis',
 };

@@ -18,13 +18,19 @@ import {
   Layers,
   Lock,
   Info,
+  Play,
+  RefreshCw,
 } from 'lucide-react';
 import experimentDataRaw from '../../data/federatedExperimentResults.json';
 import type { FederatedExperimentPayload } from '../../types/fl';
+import type { AuthSession, Vertical } from '../../types/platform';
 import {
   PRIVACY_BUDGET,
   REGIONAL_CLIENTS,
 } from '../../data/projectFacts';
+import { MULTI_VERTICAL_RESULTS } from '../../data/replaySnapshot';
+import { fetchLiveFlRounds, startLiveFlApi } from '../../services/controlPlaneApi';
+import { canControlFlForVertical } from '../../services/rbac';
 
 import { FLTrainingControls, type FLTrainingPhase } from './FLTrainingControls';
 import { FLNetworkCanvas } from './FLNetworkCanvas';
@@ -34,9 +40,52 @@ import { FedAvgExplainer } from './FedAvgExplainer';
 
 const experimentData = experimentDataRaw as unknown as FederatedExperimentPayload;
 
-export const FederatedLearningView: React.FC = () => {
+interface FederatedLearningViewProps {
+  session?: AuthSession;
+  onReplayDetected?: () => void;
+}
+
+export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
+  session,
+  onReplayDetected,
+}) => {
   const { metadata, regional_clients, benchmarks } = experimentData;
   const fedavgHistory = benchmarks.fedavg.rounds_history;
+
+  const [flMode, setFlMode] = useState<'replay' | 'live'>('replay');
+  const [selectedVertical, setSelectedVertical] = useState<Vertical>('energy');
+  const [liveRounds, setLiveRounds] = useState<Array<Record<string, unknown>>>([]);
+  const [liveStatusMsg, setLiveStatusMsg] = useState<string | null>(null);
+
+  const loadLiveFl = useCallback(async () => {
+    if (!session) return;
+    const res = await fetchLiveFlRounds(session, selectedVertical);
+    if (res.isReplayMode && onReplayDetected) onReplayDetected();
+    setLiveRounds(res.data.rounds_history);
+  }, [session, selectedVertical, onReplayDetected]);
+
+  useEffect(() => {
+    if (flMode === 'live') {
+      void loadLiveFl();
+    }
+  }, [flMode, loadLiveFl]);
+
+  const handleStartLiveFl = async () => {
+    if (!session) return;
+    const res = await startLiveFlApi(session, {
+      vertical: selectedVertical,
+      rounds: 5,
+      algorithm: 'fedavg',
+      secure_aggregation: true,
+    });
+    if (res.isReplayMode && onReplayDetected) onReplayDetected();
+    setLiveStatusMsg(
+      res.isReplayMode
+        ? `API offline: showing benchmark summary for ${selectedVertical}.`
+        : `Started live Flower gRPC federation for ${selectedVertical} (5 rounds, SecAgg + Ed25519).`,
+    );
+    await loadLiveFl();
+  };
 
   // Active round state (1 to total_rounds)
   const [currentRoundNum, setCurrentRoundNum] = useState<number>(1);
@@ -134,8 +183,40 @@ export const FederatedLearningView: React.FC = () => {
           </p>
         </div>
 
-        {/* Experiment Badges */}
+        {/* Experiment Badges + Live/Offline + Vertical Selector */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <div className="inline-flex rounded-lg bg-[#071324] border border-[#142842] p-0.5">
+            {(['replay', 'live'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setFlMode(m)}
+                className={`px-2.5 py-1 rounded-md text-[11px] uppercase transition-colors ${
+                  flMode === m ? 'bg-[#38BDF8] text-black font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {m === 'replay' ? '20-Round Replay' : 'Live Flower API'}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex rounded-lg bg-[#071324] border border-[#142842] p-0.5">
+            {(['energy', 'industrial', 'civic'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setSelectedVertical(v)}
+                className={`px-2.5 py-1 rounded-md text-[11px] uppercase transition-colors ${
+                  selectedVertical === v
+                    ? 'bg-[#B8FF65] text-black font-bold'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+
           <div className="px-3 py-1.5 rounded-xl bg-[#071324] border border-[#142842] text-slate-300 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#B8FF65] animate-pulse" />
             <span className="text-slate-400">EXP ID:</span>
@@ -148,6 +229,58 @@ export const FederatedLearningView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Live Flower / Multi-Vertical Panel */}
+      {(flMode === 'live' || selectedVertical !== 'energy') && (
+        <div className="p-4 rounded-xl bg-[#081526] border border-[#1E3A5F] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono text-[#38BDF8] uppercase font-bold">
+                {flMode === 'live'
+                  ? `Live Flower gRPC Federation (${selectedVertical})`
+                  : `Multi-Vertical Benchmark Summary (${selectedVertical})`}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                {selectedVertical === 'industrial'
+                  ? `Industrial Fault AUC (DP-FedAvg): ${MULTI_VERTICAL_RESULTS.industrial.task_a_fault_classification.dp_fedavg.roc_auc.mean} · RUL MAE (DP-FedProx): ${MULTI_VERTICAL_RESULTS.industrial.task_b_rul_regression.dp_fedprox.mae_hours.mean}h`
+                  : selectedVertical === 'civic'
+                    ? `Civic 15m Queue MAE (DP-FedAvg): ${MULTI_VERTICAL_RESULTS.civic.traffic_queue_forecast_mae_vehicles.dp_fedavg.mean} veh · Delay Reduction: -${MULTI_VERTICAL_RESULTS.civic.adaptive_signal_optimization.delay_reduction_pct.mean}%`
+                    : `Energy DP-FedAvg Calibrated F1: ${MULTI_VERTICAL_RESULTS.energy.headline_dp_fedavg.primary_calibrated_f1.toFixed(4)} · Multi-seed ROC-AUC: ${MULTI_VERTICAL_RESULTS.energy.headline_dp_fedavg.multiseed_roc_auc.mean}`}
+              </div>
+            </div>
+
+            {session && flMode === 'live' && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadLiveFl()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#050C16] border border-[#1E3A5F] text-xs font-mono text-slate-200"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh Rounds
+                </button>
+                {canControlFlForVertical(session.role, selectedVertical) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleStartLiveFl()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B8FF65] text-black text-xs font-mono font-bold"
+                  >
+                    <Play className="w-3.5 h-3.5" /> Start Live FL (SecAgg)
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {liveStatusMsg && <div className="text-xs font-mono text-[#B8FF65]">{liveStatusMsg}</div>}
+          {flMode === 'live' && (
+            <div className="text-xs font-mono text-slate-300">
+              {liveRounds.length > 0
+                ? `Persisted live Flower rounds: ${liveRounds.length} · Latest ε=${String(liveRounds[liveRounds.length - 1]?.estimated_dp_epsilon ?? '—')}`
+                : 'No live Flower rounds persisted yet for this vertical; showing offline Energy 20-round visualizer below.'}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. Top Summary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

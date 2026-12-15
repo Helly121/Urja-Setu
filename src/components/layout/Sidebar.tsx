@@ -5,7 +5,9 @@ import {
   Home,
 } from 'lucide-react';
 import type { NavItemId, NavSection } from '../../types';
+import type { UserRole } from '../../types/platform';
 import { NAV_ITEMS } from '../../constants/navigation';
+import { isNavAllowedForRole, ROLE_BADGE_LABELS } from '../../services/rbac';
 import { UrjaSetuLogo } from '../common/UrjaSetuLogo';
 
 interface SidebarProps {
@@ -14,6 +16,7 @@ interface SidebarProps {
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   onReturnToLanding?: () => void;
+  role?: UserRole;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -22,9 +25,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isCollapsed,
   onToggleCollapse,
   onReturnToLanding,
+  role = 'platform_admin',
 }) => {
   const sections: NavSection[] = [
     'CORE',
+    'OPERATIONS',
     'INTELLIGENCE',
     'MONITORING',
     'SYSTEM',
@@ -76,10 +81,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
+        {!isCollapsed && (
+          <div className="px-2 pt-2">
+            <div className="px-2.5 py-1 rounded bg-[#0A192D] border border-[#17304F] text-[9px] font-mono text-[#B8FF65] tracking-wider truncate">
+              ROLE: {ROLE_BADGE_LABELS[role]}
+            </div>
+          </div>
+        )}
       {/* Categorized Navigation Links */}
       <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-4">
         {sections.map((section) => {
-          const sectionItems = NAV_ITEMS.filter((item) => item.section === section);
+          const sectionItems = NAV_ITEMS.filter(
+            (item) => item.section === section && isNavAllowedForRole(item.id, role),
+          );
           if (sectionItems.length === 0) return null;
 
           return (

@@ -17,9 +17,13 @@
  * This is the primary landing experience after the cinematic Earth intro.
  */
 
-import { useState, useCallback } from 'react';
-import { IndiaGrid3D } from '../visualization/IndiaGrid3D';
-import { StateDetailCard, type SelectedStateData } from '../visualization/StateDetailCard';
+import { useState, useCallback, lazy, Suspense } from 'react';
+import type { SelectedStateData } from '../visualization/StateDetailCard';
+
+const IndiaGrid3D = lazy(() =>
+  import('../visualization/IndiaGrid3D').then((m) => ({ default: m.IndiaGrid3D })),
+);
+import { StateDetailCard } from '../visualization/StateDetailCard';
 import { FLNetworkOverlay } from '../visualization/FLNetworkOverlay';
 import { StateDeepDive } from '../analysis/StateDeepDive';
 import { isStateSupported, SUPPORTED_STATES } from '../../constants/supportedStates';
@@ -97,11 +101,19 @@ export const IndiaGridExplorer: React.FC<{ onNavigateToStateAnalysis?: (state: s
           <>
             {/* Globe Section - flexible height */}
             <div className="flex-1 relative p-4 min-h-0">
-              <IndiaGrid3D
-                onStateSelect={setSelectedState}
-                showFLOverlay={showFLOverlay}
-                onToggleFLOverlay={handleToggleFLOverlay}
-              />
+              <Suspense
+                fallback={
+                  <div className="w-full h-full flex items-center justify-center text-xs font-mono text-slate-400">
+                    Loading 3D National Grid Globe...
+                  </div>
+                }
+              >
+                <IndiaGrid3D
+                  onStateSelect={setSelectedState}
+                  showFLOverlay={showFLOverlay}
+                  onToggleFLOverlay={handleToggleFLOverlay}
+                />
+              </Suspense>
 
               {/* FL Network Overlay */}
               <FLNetworkOverlay

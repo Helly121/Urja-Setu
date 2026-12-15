@@ -1,26 +1,41 @@
 import type { LucideIcon } from 'lucide-react';
 
 export type NavItemId =
+  | 'edge-fleet'
+  | 'live-operations'
   | 'india-grid-explorer'
+  | 'industrial-health'
+  | 'smart-city'
+  | 'decisions'
   | 'anomaly-intelligence'
   | 'federated-learning'
   | 'experiments'
+  | 'privacy-security-center'
   | 'trust-model-health'
   | 'investigations'
+  | 'impact-kpis'
   | 'state-analysis'
   | 'data-sources'
   | 'settings'
-  // Legacy routes for backward compatibility
+  // Legacy & shortcut routes
   | 'overview'
   | 'grid-regions'
   | 'meter-intelligence'
   | 'fl-lab'
   | 'privacy-security'
   | 'drift-health'
-  | 'reports';
+  | 'reports'
+  | 'fleet'
+  | 'live'
+  | 'industrial'
+  | 'civic'
+  | 'actions'
+  | 'security-center'
+  | 'kpis';
 
 export type NavSection =
   | 'CORE'
+  | 'OPERATIONS'
   | 'INTELLIGENCE'
   | 'MONITORING'
   | 'SYSTEM';
