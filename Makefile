@@ -1,8 +1,8 @@
 PYTHON ?= python
 
-.PHONY: test test-fl test-sensors test-edge test-verticals test-transport test-frontend lint build sim-only run-local export-onnx bench-all fl-run fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
+.PHONY: test test-fl test-sensors test-edge test-verticals test-transport test-security test-frontend lint build sim-only run-local export-onnx bench-all fl-run gen-certs attack-demo verify-audit fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
 
-test: test-fl test-sensors test-edge test-verticals test-transport test-frontend
+test: test-fl test-sensors test-edge test-verticals test-transport test-security test-frontend
 
 test-fl:
 	$(PYTHON) -m pytest src/fl_pipeline/test_fl.py -v
@@ -19,6 +19,9 @@ test-verticals:
 test-transport:
 	$(PYTHON) -m pytest tests/fl_transport -v
 
+test-security:
+	$(PYTHON) -m pytest tests/security -v
+
 test-frontend:
 	npm test
 
@@ -27,6 +30,15 @@ bench-all:
 
 fl-run:
 	$(PYTHON) platform/orchestrator.py start --vertical energy --rounds 5 --algorithm fedavg
+
+gen-certs:
+	$(PYTHON) scripts/generate_certs.py
+
+attack-demo:
+	$(PYTHON) scripts/attack_demo.py
+
+verify-audit:
+	$(PYTHON) -m security.audit verify --path platform/data/audit_log.jsonl
 
 lint:
 	npm run lint

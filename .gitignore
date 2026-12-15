@@ -29,8 +29,9 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# UrjaSetu Phase 1-4 runtime buffers, live models & optional downloaded datasets
+# UrjaSetu Phase 1-5 runtime buffers, live models, dev certs & optional downloaded datasets
 edge/buffers/
 edge/models/live/
 platform/data/
+deploy/certs/
 data/cmapss/

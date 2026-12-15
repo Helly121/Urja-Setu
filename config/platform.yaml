@@ -4,7 +4,7 @@
 
 platform:
   name: UrjaSetu
-  phase: 4
+  phase: 5
   simulation_mode: true
   seed: 42
   schema_version: "1.0.0"
@@ -431,3 +431,38 @@ phase4:
   default_straggler_delay_s: 0.5
   default_dropout_prob: 0.0
   min_local_samples: 8
+
+phase5:
+  tls:
+    enabled: false
+    certs_dir: "deploy/certs"
+    ca_cert: "deploy/certs/ca.crt"
+    server_cert: "deploy/certs/server.crt"
+    server_key: "deploy/certs/server.key"
+    client_certs_dir: "deploy/certs/clients"
+    tls_mqtt_port: 8883
+  secure_aggregation:
+    enabled: true
+    mask_scale: 1.0
+    dropout_policy: "mask_recovery"
+  signing:
+    keys_dir: "deploy/certs/ed25519"
+    tokens_dir: "deploy/certs/tokens"
+    jwt_secret_file: "deploy/certs/jwt_secret.key"
+    token_ttl_hours: 24
+  acl:
+    mosquitto_acl_path: "deploy/mosquitto/acl"
+  audit_log:
+    path: "platform/data/audit_log.jsonl"
+  privacy_ledger:
+    pause_on_budget_exceeded: true
+    budget_thresholds:
+      energy: 80.0
+      industrial: 80.0
+      civic: 80.0
+  attack_demo:
+    output_path: "src/data/attackResults.json"
+    seed: 42
+    inversion_steps: 250
+    inversion_lr: 0.08
+    mia_samples_per_split: 200

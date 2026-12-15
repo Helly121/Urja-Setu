@@ -40,6 +40,9 @@ if str(ROOT) not in sys.path:
 from edge.features import CIVIC_FEATURE_DIM, ENERGY_FEATURE_DIM, INDUSTRIAL_FEATURE_DIM
 from edge.schemas import ModelAvailableManifest
 from scripts.export_onnx import export_mlp_weights_to_onnx
+from security.audit import AuditLogger
+from security.secagg import SecAggServerSession
+from security.signing import SignedUpdateEnvelope, UpdateVerifier, compute_weights_sha256
 from sensors.config import PlatformConfig, load_platform_config
 from sensors.schemas import Vertical
 from src.fl_pipeline.civic_fl import create_civic_forecast_splits
@@ -65,14 +68,18 @@ def ndarrays_to_weights_dict(arrays: list[np.ndarray], keys: list[str]) -> dict[
 
 @dataclass
 class PrivacyBudgetLedger:
-    """Per-vertical monotonic moments-accountant epsilon ledger."""
+    """Per-vertical monotonic moments-accountant epsilon ledger with budget pause alert."""
 
     vertical: Vertical
     sigma: float
     clip_norm_C: float
     delta: float
+    budget_threshold: float = 10.0
+    pause_on_exceeded: bool = True
     rounds_completed: int = 0
     cumulative_epsilon: float = 0.0
+    budget_alert_triggered: bool = False
+    paused: bool = False
     history: list[dict[str, float | int]] = field(default_factory=list)
 
     def record_round(self, round_num: int, participating_clients: int) -> float:
@@ -82,20 +89,24 @@ class PrivacyBudgetLedger:
             eps = float("inf")
         else:
             k_eff = max(1, participating_clients)
-            # Matches src/fl_pipeline/server.py analytical Gaussian composition, bounded monotonically
             raw_eps = float(
                 np.sqrt(2.0 * np.log(1.25 / max(self.delta, 1e-12)))
                 * (round_num / (self.sigma * np.sqrt(k_eff) + 1e-5))
             )
-            # Guarantee strict monotonicity across rounds even if k fluctuates on dropout
             step_floor = self.cumulative_epsilon + (1e-4 if round_num > 1 else 0.0)
             eps = float(max(raw_eps, step_floor))
         self.cumulative_epsilon = eps
+        if self.budget_threshold > 0.0 and eps >= self.budget_threshold:
+            self.budget_alert_triggered = True
+            if self.pause_on_exceeded:
+                self.paused = True
         self.history.append(
             {
                 "round": round_num,
                 "participating_clients": participating_clients,
                 "cumulative_epsilon": round(eps, 6),
+                "budget_threshold": self.budget_threshold,
+                "budget_alert": self.budget_alert_triggered,
             }
         )
         return eps
@@ -226,7 +237,11 @@ class UrjaSetuDPStrategy(FedAvg):
         dropout_prob: float = 0.0,
         straggler_delay_s: float = 0.0,
         straggler_client_idx: int | None = None,
+        secure_aggregation: bool = False,
+        require_signatures: bool = False,
         store: RoundHistoryStore | None = None,
+        audit_logger: AuditLogger | None = None,
+        verifier: UpdateVerifier | None = None,
         mqtt_publisher: mqtt.Client | None = None,
     ) -> None:
         self.vertical = vertical
@@ -247,24 +262,34 @@ class UrjaSetuDPStrategy(FedAvg):
         self.dropout_prob = dropout_prob
         self.straggler_delay_s = straggler_delay_s
         self.straggler_client_idx = straggler_client_idx
+        self.secure_aggregation = secure_aggregation
+        self.require_signatures = require_signatures
         self.rng = np.random.default_rng(config.platform.seed)
 
         self.eval_model = ElectricityAnomalyModel(
             input_dim=input_dim, lr=self.lr, seed=config.platform.seed, task=task_type
         )
+        p5 = config.phase5
+        budget_thr = float(p5.privacy_ledger.budget_thresholds.get(vertical, 10.0))
         self.ledger = PrivacyBudgetLedger(
             vertical=vertical,
             sigma=self.dp_sigma,
             clip_norm_C=self.l2_clip_norm,
             delta=config.differential_privacy.target_delta,
+            budget_threshold=budget_thr,
+            pause_on_exceeded=p5.privacy_ledger.pause_on_budget_exceeded,
         )
         self.store = store or RoundHistoryStore(
             db_path=config.phase4.round_db_path,
             json_dir=config.phase4.round_json_dir,
         )
+        self.audit = audit_logger or AuditLogger(p5.audit_log.path)
+        self.verifier = verifier or UpdateVerifier.from_keys_dir(p5.signing.keys_dir)
         self.mqtt_publisher = mqtt_publisher
         self.round_history: list[dict[str, Any]] = []
         self.latest_manifest: ModelAvailableManifest | None = None
+        self.rejected_updates: list[dict[str, Any]] = []
+        self._peer_secagg_pub_b64: dict[str, str] = {}
 
         init_params = ndarrays_to_parameters(weights_dict_to_ndarrays(initial_weights, weight_keys))
         super().__init__(
@@ -294,6 +319,9 @@ class UrjaSetuDPStrategy(FedAvg):
                 "mu": self.mu,
                 "l2_clip_norm": self.l2_clip_norm,
                 "dropout_prob": self.dropout_prob,
+                "secure_aggregation": self.secure_aggregation,
+                "mask_scale": self.config.phase5.secure_aggregation.mask_scale,
+                "peer_secagg_keys_json": json.dumps(self._peer_secagg_pub_b64),
                 "straggler_delay_s": (
                     self.straggler_delay_s
                     if (self.straggler_client_idx is not None and idx == self.straggler_client_idx)
@@ -309,6 +337,10 @@ class UrjaSetuDPStrategy(FedAvg):
         results: list[tuple[ClientProxy, FitRes]],
         failures: list[tuple[ClientProxy, FitRes] | BaseException],
     ) -> tuple[Parameters | None, dict[str, Scalar]]:
+        if self.ledger.paused:
+            logger.warning("[PRIVACY-BUDGET] vertical=%s paused; skipping round %d", self.vertical, server_round)
+            return ndarrays_to_parameters(weights_dict_to_ndarrays(self.current_weights, self.weight_keys)), {}
+
         if failures:
             logger.warning(
                 "[ROUND %d] vertical=%s tolerated %d client failure(s); aggregating %d survivors",
@@ -321,30 +353,83 @@ class UrjaSetuDPStrategy(FedAvg):
             logger.error("[ROUND %d] No surviving clients; retaining previous global weights", server_round)
             return ndarrays_to_parameters(weights_dict_to_ndarrays(self.current_weights, self.weight_keys)), {}
 
-        total_samples = sum(max(1, fit_res.num_examples) for _, fit_res in results)
-        k_clients = len(results)
+        # Step 1: Verify Ed25519 signatures & anti-replay before accepting any update
+        verified_results: list[tuple[ClientProxy, FitRes]] = []
+        for proxy, fit_res in results:
+            raw_arrays = parameters_to_ndarrays(fit_res.parameters)
+            cid = str(fit_res.metrics.get("node_id", proxy.cid))
+            env_json = fit_res.metrics.get("signed_envelope_json")
+            if env_json:
+                try:
+                    env = SignedUpdateEnvelope.model_validate_json(str(env_json))
+                    ver = self.verifier.verify(env, raw_arrays, expected_round=server_round)
+                except Exception as exc:
+                    ver = type("V", (), {"valid": False, "reason": str(exc)})()
+                if not ver.valid:
+                    self.rejected_updates.append({"round": server_round, "node_id": cid, "reason": ver.reason})
+                    self.audit.append(
+                        actor=cid,
+                        action="update_rejected",
+                        fl_round=server_round,
+                        checksum=compute_weights_sha256(raw_arrays),
+                        details={"vertical": self.vertical, "reason": ver.reason},
+                    )
+                    logger.warning("[SECURITY] Rejected update from %s in round %d: %s", cid, server_round, ver.reason)
+                    continue
+            elif self.require_signatures:
+                self.rejected_updates.append({"round": server_round, "node_id": cid, "reason": "missing_signature"})
+                self.audit.append(
+                    actor=cid,
+                    action="update_rejected",
+                    fl_round=server_round,
+                    checksum=compute_weights_sha256(raw_arrays),
+                    details={"vertical": self.vertical, "reason": "missing_signature"},
+                )
+                continue
+
+            sec_pub = fit_res.metrics.get("secagg_pub_b64")
+            if sec_pub:
+                self._peer_secagg_pub_b64[cid] = str(sec_pub)
+            verified_results.append((proxy, fit_res))
+
+        if not verified_results:
+            logger.error("[ROUND %d] All client updates rejected or empty", server_round)
+            return ndarrays_to_parameters(weights_dict_to_ndarrays(self.current_weights, self.weight_keys)), {}
+
+        total_samples = sum(max(1, fit_res.num_examples) for _, fit_res in verified_results)
+        k_clients = len(verified_results)
 
         accum = {k: np.zeros_like(arr, dtype=np.float32) for k, arr in self.current_weights.items()}
         client_reports: list[dict[str, Any]] = []
         participating_ids: list[str] = []
 
-        for proxy, fit_res in results:
+        secagg_masked_updates: dict[str, dict[str, np.ndarray]] = {}
+        secagg_expected_peers: list[str] = []
+
+        for proxy, fit_res in verified_results:
             n_k = max(1, fit_res.num_examples)
             factor = float(n_k) / float(total_samples)
             client_w = ndarrays_to_weights_dict(parameters_to_ndarrays(fit_res.parameters), self.weight_keys)
-
-            # Clip-aware defensive bounding on server side relative to current_weights
-            sq_norm = sum(float(np.sum((client_w[k] - self.current_weights[k]) ** 2)) for k in self.weight_keys)
-            l2_norm = float(np.sqrt(sq_norm))
-            if self.l2_clip_norm > 0.0 and l2_norm > self.l2_clip_norm:
-                clip_scale = self.l2_clip_norm / (l2_norm + 1e-9)
-                for k in self.weight_keys:
-                    client_w[k] = self.current_weights[k] + (client_w[k] - self.current_weights[k]) * clip_scale
-
-            for k in self.weight_keys:
-                accum[k] += factor * client_w[k]
-
             cid = str(fit_res.metrics.get("node_id", proxy.cid))
+
+            is_masked = bool(fit_res.metrics.get("secagg_masked", False))
+            if is_masked:
+                secagg_masked_updates[cid] = client_w
+                sec_peers_raw = fit_res.metrics.get("secagg_peers_json")
+                if sec_peers_raw and not secagg_expected_peers:
+                    secagg_expected_peers = list(json.loads(str(sec_peers_raw)))
+                l2_norm = float(fit_res.metrics.get("raw_l2_norm", 0.0))
+            else:
+                sq_norm = sum(float(np.sum((client_w[k] - self.current_weights[k]) ** 2)) for k in self.weight_keys)
+                l2_norm = float(np.sqrt(sq_norm))
+                if self.l2_clip_norm > 0.0 and l2_norm > self.l2_clip_norm:
+                    clip_scale = self.l2_clip_norm / (l2_norm + 1e-9)
+                    for k in self.weight_keys:
+                        client_w[k] = self.current_weights[k] + (client_w[k] - self.current_weights[k]) * clip_scale
+
+                for k in self.weight_keys:
+                    accum[k] += factor * client_w[k]
+
             participating_ids.append(cid)
             client_reports.append(
                 {
@@ -353,8 +438,32 @@ class UrjaSetuDPStrategy(FedAvg):
                     "train_loss": float(fit_res.metrics.get("train_loss", 0.0)),
                     "raw_l2_norm": float(fit_res.metrics.get("raw_l2_norm", l2_norm)),
                     "clipped": bool(fit_res.metrics.get("clipped", False)),
+                    "secagg_masked": is_masked,
                 }
             )
+
+        if secagg_masked_updates:
+            expected = secagg_expected_peers or list(secagg_masked_updates.keys())
+            session = SecAggServerSession(
+                round_id=server_round,
+                expected_peers=expected,
+                keys=self.weight_keys,
+                min_survivors=self.min_fit_clients,
+                mask_scale=self.config.phase5.secure_aggregation.mask_scale,
+                dropout_policy=self.config.phase5.secure_aggregation.dropout_policy,
+            )
+            sec_res = session.aggregate(secagg_masked_updates)
+            if sec_res.aborted or sec_res.aggregated_sum is None:
+                self.audit.append(
+                    actor="fl-server",
+                    action="secagg_aborted",
+                    fl_round=server_round,
+                    checksum=compute_weights_sha256(weights_dict_to_ndarrays(self.current_weights, self.weight_keys)),
+                    details={"vertical": self.vertical, "reason": sec_res.reason},
+                )
+                return ndarrays_to_parameters(weights_dict_to_ndarrays(self.current_weights, self.weight_keys)), {}
+            for k in self.weight_keys:
+                accum[k] = self.current_weights[k] + (sec_res.aggregated_sum[k] / float(total_samples))
 
         # Server-side Gaussian DP noise injection
         if self.dp_sigma > 0.0:
@@ -365,6 +474,14 @@ class UrjaSetuDPStrategy(FedAvg):
 
         self.current_weights = accum
         dp_epsilon = self.ledger.record_round(server_round, k_clients)
+        if self.ledger.budget_alert_triggered:
+            self.audit.append(
+                actor="privacy-ledger",
+                action="privacy_budget_exceeded",
+                fl_round=server_round,
+                checksum=compute_weights_sha256(weights_dict_to_ndarrays(self.current_weights, self.weight_keys)),
+                details={"vertical": self.vertical, "epsilon": dp_epsilon, "threshold": self.ledger.budget_threshold},
+            )
 
         # Evaluate on vertical's held-out global test set
         round_record = self._evaluate_and_record(
@@ -379,6 +496,20 @@ class UrjaSetuDPStrategy(FedAvg):
         self.latest_manifest = manifest
         round_record["model_sha256"] = manifest.sha256
         round_record["onnx_int8_path"] = manifest.onnx_path
+        round_record["budget_alert"] = self.ledger.budget_alert_triggered
+
+        self.audit.append(
+            actor="fl-server",
+            action="round_aggregated",
+            fl_round=server_round,
+            checksum=manifest.sha256,
+            details={
+                "vertical": self.vertical,
+                "clients": participating_ids,
+                "epsilon": round(dp_epsilon, 6),
+                "secagg": bool(secagg_masked_updates),
+            },
+        )
 
         self.round_history.append(round_record)
         self.store.save_round(
@@ -524,6 +655,8 @@ def build_strategy_for_vertical(
     dropout_prob: float = 0.0,
     straggler_delay_s: float = 0.0,
     straggler_client_idx: int | None = None,
+    secure_aggregation: bool = False,
+    require_signatures: bool = False,
     enable_mqtt: bool = True,
 ) -> UrjaSetuDPStrategy:
     """Create a configured UrjaSetuDPStrategy for any vertical."""
@@ -553,6 +686,8 @@ def build_strategy_for_vertical(
         dropout_prob=dropout_prob,
         straggler_delay_s=straggler_delay_s,
         straggler_client_idx=straggler_client_idx,
+        secure_aggregation=secure_aggregation,
+        require_signatures=require_signatures,
         mqtt_publisher=mqtt_pub,
     )
 
@@ -573,6 +708,9 @@ def run_flower_server(
     dropout_prob: float = 0.0,
     straggler_delay_s: float = 0.0,
     straggler_client_idx: int | None = None,
+    secure_aggregation: bool = False,
+    require_signatures: bool = False,
+    use_tls: bool | None = None,
     enable_mqtt: bool = True,
 ) -> UrjaSetuDPStrategy:
     """Start Flower gRPC server and run `rounds` federation rounds."""
@@ -594,14 +732,26 @@ def run_flower_server(
         dropout_prob=dropout_prob,
         straggler_delay_s=straggler_delay_s,
         straggler_client_idx=straggler_client_idx,
+        secure_aggregation=secure_aggregation,
+        require_signatures=require_signatures,
         enable_mqtt=enable_mqtt,
     )
+
+    certs: tuple[bytes, bytes, bytes] | None = None
+    tls_on = cfg.phase5.tls.enabled if use_tls is None else use_tls
+    if tls_on:
+        ca_p = ROOT / cfg.phase5.tls.ca_cert
+        srv_crt = ROOT / cfg.phase5.tls.server_cert
+        srv_key = ROOT / cfg.phase5.tls.server_key
+        if ca_p.exists() and srv_crt.exists() and srv_key.exists():
+            certs = (ca_p.read_bytes(), srv_crt.read_bytes(), srv_key.read_bytes())
 
     try:
         start_server(
             server_address=addr,
             config=ServerConfig(num_rounds=num_rounds),
             strategy=strategy,
+            certificates=certs,
         )
     finally:
         if strategy.mqtt_publisher is not None:
@@ -629,6 +779,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--straggler-delay", type=float, default=0.0)
     parser.add_argument("--straggler-idx", type=int, default=None)
     parser.add_argument("--server-address", default=None)
+    parser.add_argument("--secagg", action="store_true")
+    parser.add_argument("--require-signatures", action="store_true")
+    parser.add_argument("--tls", action="store_true")
     parser.add_argument("--no-mqtt", action="store_true")
     args = parser.parse_args(argv)
 
@@ -647,6 +800,9 @@ def main(argv: list[str] | None = None) -> int:
         dropout_prob=args.dropout_prob,
         straggler_delay_s=args.straggler_delay,
         straggler_client_idx=args.straggler_idx,
+        secure_aggregation=args.secagg,
+        require_signatures=args.require_signatures,
+        use_tls=True if args.tls else None,
         enable_mqtt=not args.no_mqtt,
     )
     print(f"[OK] Flower server finished {len(strat.round_history)} rounds for {args.vertical}.")

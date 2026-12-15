@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:
 
 from sensors.config import PlatformConfig, load_platform_config
 from sensors.schemas import Vertical
+from security.audit import verify_audit_log
 
 
 def _default_clients_for_vertical(vertical: Vertical, cfg: PlatformConfig) -> list[str]:
@@ -48,6 +49,9 @@ class StartFederationRequest(BaseModel):
     offline_node_ids: list[str] = Field(default_factory=list)
     client_node_ids: list[str] | None = None
     spawn_clients: bool = True
+    secure_aggregation: bool = False
+    require_signatures: bool = False
+    force_budget_override: bool = False
 
 
 class StopFederationRequest(BaseModel):
@@ -73,11 +77,29 @@ class FederationOrchestrator:
         self._lock = threading.Lock()
         self._active: dict[Vertical, _ActiveFederation] = {}
 
+    def check_budget_paused(self, vertical: Vertical) -> tuple[bool, float, float]:
+        """Return (paused, epsilon_spent, threshold) for a vertical."""
+        rounds = self.load_rounds(vertical)
+        spent = float(rounds[-1].get("estimated_dp_epsilon", 0.0)) if rounds else 0.0
+        threshold = float(self.config.phase5.privacy_ledger.budget_thresholds.get(vertical, 10.0))
+        paused = (
+            self.config.phase5.privacy_ledger.pause_on_budget_exceeded
+            and threshold > 0.0
+            and spent >= threshold
+        )
+        return paused, spent, threshold
+
     def start(self, req: StartFederationRequest) -> dict[str, Any]:
         with self._lock:
             existing = self._active.get(req.vertical)
             if existing is not None and existing.server_proc.poll() is None:
                 raise ValueError(f"Federation for '{req.vertical}' is already running.")
+
+            paused, spent, threshold = self.check_budget_paused(req.vertical)
+            if paused and not req.force_budget_override:
+                raise PermissionError(
+                    f"Privacy budget exceeded for '{req.vertical}': epsilon={spent:.2f} >= threshold={threshold:.2f}. Federation paused."
+                )
 
             port = self.config.phase4.ports_by_vertical[req.vertical]
             addr = f"{self.config.phase4.grpc_host}:{port}"
@@ -105,6 +127,10 @@ class FederationOrchestrator:
                 "--server-address",
                 addr,
             ]
+            if req.secure_aggregation:
+                srv_cmd.append("--secagg")
+            if req.require_signatures:
+                srv_cmd.append("--require-signatures")
             srv_proc = subprocess.Popen(srv_cmd, cwd=str(ROOT))
             client_procs: list[subprocess.Popen[bytes]] = []
 
@@ -218,6 +244,8 @@ def create_orchestrator_app(
     def start_fl(req: StartFederationRequest) -> dict[str, Any]:
         try:
             return orch.start(req)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -228,6 +256,26 @@ def create_orchestrator_app(
     @app.get("/fl/status")
     def fl_status() -> dict[str, Any]:
         return orch.status()
+
+    @app.get("/fl/ledger")
+    def fl_ledger() -> dict[str, Any]:
+        ledgers = {}
+        for vertical in ("energy", "industrial", "civic"):
+            paused, spent, thr = orch.check_budget_paused(vertical)  # type: ignore[arg-type]
+            rounds = orch.load_rounds(vertical)  # type: ignore[arg-type]
+            ledgers[vertical] = {
+                "rounds_completed": len(rounds),
+                "epsilon_spent": round(spent, 4),
+                "budget_threshold": thr,
+                "budget_alert": spent >= thr,
+                "paused": paused,
+            }
+        return {"ledgers": ledgers, "is_simulated": True}
+
+    @app.get("/fl/audit")
+    def fl_audit() -> dict[str, Any]:
+        res = verify_audit_log(cfg.phase5.audit_log.path)
+        return {"integrity": res.__dict__, "is_simulated": True}
 
     @app.get("/fl/rounds/{vertical}")
     def fl_rounds(vertical: Vertical) -> dict[str, Any]:
@@ -260,6 +308,9 @@ def main(argv: list[str] | None = None) -> int:
     start_p.add_argument("--mu", type=float, default=0.0)
     start_p.add_argument("--dropout-prob", type=float, default=0.0)
     start_p.add_argument("--offline", nargs="*", default=[])
+    start_p.add_argument("--secagg", action="store_true")
+    start_p.add_argument("--require-signatures", action="store_true")
+    start_p.add_argument("--force-budget-override", action="store_true")
     start_p.add_argument("--no-spawn-clients", action="store_true")
 
     rounds_p = sub.add_parser("rounds", help="Print persisted round history JSON for a vertical")
@@ -282,6 +333,9 @@ def main(argv: list[str] | None = None) -> int:
             dropout_prob=args.dropout_prob,
             offline_node_ids=args.offline,
             spawn_clients=not args.no_spawn_clients,
+            secure_aggregation=args.secagg,
+            require_signatures=args.require_signatures,
+            force_budget_override=args.force_budget_override,
         )
         info = orch.start(req)
         print(json.dumps(info, indent=2), flush=True)

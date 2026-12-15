@@ -1,0 +1,65 @@
+{
+  "metadata": {
+    "generated_at": "2026-12-15T06:09:32.110676+00:00",
+    "is_simulated": true,
+    "seed": 42,
+    "dp_clip_norm_C": 1.0,
+    "dp_sigma": 0.5,
+    "secagg_mask_scale": 1.0,
+    "note": "Honest empirical measurements of gradient inversion & loss-threshold MIA across defenses."
+  },
+  "regimes": {
+    "no_protection": {
+      "gradient_inversion": {
+        "diurnal_shape_correlation": 0.9914,
+        "l2_reconstruction_error": 0.3723,
+        "mse": 0.005774
+      },
+      "membership_inference": {
+        "mia_roc_auc": 0.4829,
+        "mia_advantage": 0.125,
+        "mean_member_loss": 0.3315,
+        "mean_nonmember_loss": 0.1984
+      }
+    },
+    "clipping_only": {
+      "gradient_inversion": {
+        "diurnal_shape_correlation": 0.4192,
+        "l2_reconstruction_error": 1.5439,
+        "mse": 0.099315
+      },
+      "membership_inference": {
+        "mia_roc_auc": 0.478,
+        "mia_advantage": 0.0625,
+        "mean_member_loss": 0.3566,
+        "mean_nonmember_loss": 0.2272
+      }
+    },
+    "clipping_plus_dp": {
+      "gradient_inversion": {
+        "diurnal_shape_correlation": -0.2973,
+        "l2_reconstruction_error": 3.059,
+        "mse": 0.389884
+      },
+      "membership_inference": {
+        "mia_roc_auc": 0.4673,
+        "mia_advantage": 0.0625,
+        "mean_member_loss": 0.3766,
+        "mean_nonmember_loss": 0.3017
+      }
+    },
+    "clipping_plus_dp_plus_secagg": {
+      "gradient_inversion": {
+        "diurnal_shape_correlation": 0.1658,
+        "l2_reconstruction_error": 2.6833,
+        "mse": 0.300005
+      },
+      "membership_inference": {
+        "mia_roc_auc": 0.5,
+        "mia_advantage": 0.0,
+        "mean_member_loss": 8.4694,
+        "mean_nonmember_loss": 8.4694
+      }
+    }
+  }
+}

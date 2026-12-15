@@ -345,6 +345,60 @@ class Phase4Config(BaseModel):
     min_local_samples: int
 
 
+class Phase5TlsConfig(BaseModel):
+    enabled: bool
+    certs_dir: str
+    ca_cert: str
+    server_cert: str
+    server_key: str
+    client_certs_dir: str
+    tls_mqtt_port: int
+
+
+class Phase5SecAggConfig(BaseModel):
+    enabled: bool
+    mask_scale: float
+    dropout_policy: str
+
+
+class Phase5SigningConfig(BaseModel):
+    keys_dir: str
+    tokens_dir: str
+    jwt_secret_file: str
+    token_ttl_hours: int
+
+
+class Phase5AclConfig(BaseModel):
+    mosquitto_acl_path: str
+
+
+class Phase5AuditConfig(BaseModel):
+    path: str
+
+
+class Phase5PrivacyLedgerConfig(BaseModel):
+    pause_on_budget_exceeded: bool
+    budget_thresholds: dict[str, float]
+
+
+class Phase5AttackDemoConfig(BaseModel):
+    output_path: str
+    seed: int
+    inversion_steps: int
+    inversion_lr: float
+    mia_samples_per_split: int
+
+
+class Phase5Config(BaseModel):
+    tls: Phase5TlsConfig
+    secure_aggregation: Phase5SecAggConfig
+    signing: Phase5SigningConfig
+    acl: Phase5AclConfig
+    audit_log: Phase5AuditConfig
+    privacy_ledger: Phase5PrivacyLedgerConfig
+    attack_demo: Phase5AttackDemoConfig
+
+
 class PlatformConfig(BaseModel):
     platform: PlatformMetaConfig
     ports: PortsConfig
@@ -354,6 +408,7 @@ class PlatformConfig(BaseModel):
     verticals: VerticalsConfig
     phase3: Phase3Config
     phase4: Phase4Config
+    phase5: Phase5Config
     raw: dict[str, Any] = Field(default_factory=dict, exclude=True)
 
 

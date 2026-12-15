@@ -7,6 +7,8 @@ L2-clipping the weight update delta, and returning only bounded weights + sample
 from __future__ import annotations
 
 import argparse
+import base64
+import json
 import logging
 from pathlib import Path
 import time
@@ -19,6 +21,8 @@ import numpy as np
 from edge.buffer import LocalSQLiteBuffer
 from edge.features import CIVIC_FEATURE_DIM, ENERGY_FEATURE_DIM, INDUSTRIAL_FEATURE_DIM
 from edge.node import resolve_node_subscription
+from security.secagg import PairwiseSecAggClient
+from security.signing import load_private_key, sign_weights_update
 from sensors.config import PlatformConfig, load_platform_config
 from sensors.schemas import Vertical
 from src.fl_pipeline.civic_fl import create_civic_forecast_splits
@@ -104,6 +108,8 @@ class UrjaSetuFlowerClient(NumPyClient):
         seed: int = 42,
         simulate_dropout: bool = False,
         force_straggler_s: float = 0.0,
+        signing_key_path: str | Path | None = None,
+        mask_scale: float = 1.0,
     ) -> None:
         self.node_id = node_id
         self.vertical = vertical
@@ -119,6 +125,10 @@ class UrjaSetuFlowerClient(NumPyClient):
 
         self.model = ElectricityAnomalyModel(input_dim=input_dim, lr=lr, seed=seed, task=task_type)
         self.weight_keys = list(self.model.get_weights().keys())
+        self.secagg = PairwiseSecAggClient(node_id=node_id, mask_scale=mask_scale)
+        self._signing_key = None
+        if signing_key_path is not None and Path(signing_key_path).exists():
+            self._signing_key = load_private_key(signing_key_path)
 
     def get_parameters(self, config: dict[str, Any]) -> list[np.ndarray]:
         del config
@@ -183,13 +193,46 @@ class UrjaSetuFlowerClient(NumPyClient):
         bounded_arrays = [
             (global_weights[k] + deltas[k]).astype(np.float32) for k in self.weight_keys
         ]
-        metrics = {
+        n_examples = int(len(self.train_X))
+        secagg_masked = False
+        secagg_peers_json = ""
+
+        # Apply pairwise-mask Secure Aggregation when enabled and peer public keys are available
+        use_secagg = bool(config.get("secure_aggregation", False))
+        peer_keys_raw = str(config.get("peer_secagg_keys_json", "{}"))
+        peer_b64_map: dict[str, str] = json.loads(peer_keys_raw) if peer_keys_raw else {}
+        if use_secagg and len(peer_b64_map) >= 2 and self.node_id in peer_b64_map:
+            peer_bytes = {pid: base64.b64decode(b.encode("ascii")) for pid, b in peer_b64_map.items()}
+            weighted_deltas = {k: deltas[k] * float(n_examples) for k in self.weight_keys}
+            masked_dict = self.secagg.mask_update(
+                weighted_deltas,
+                self.weight_keys,
+                peer_bytes,
+                round_id=int(config.get("server_round", 1)),
+            )
+            bounded_arrays = [masked_dict[k].astype(np.float32) for k in self.weight_keys]
+            secagg_masked = True
+            secagg_peers_json = json.dumps(sorted(peer_bytes.keys()))
+
+        metrics: dict[str, Any] = {
             "node_id": self.node_id,
             "train_loss": float(np.mean(losses)),
             "raw_l2_norm": l2_norm,
             "clipped": clipped,
+            "secagg_pub_b64": base64.b64encode(self.secagg.public_bytes).decode("ascii"),
+            "secagg_masked": secagg_masked,
+            "secagg_peers_json": secagg_peers_json,
         }
-        return bounded_arrays, int(len(self.train_X)), metrics
+        if self._signing_key is not None:
+            env = sign_weights_update(
+                node_id=self.node_id,
+                fl_round=int(config.get("server_round", 1)),
+                arrays=bounded_arrays,
+                private_key=self._signing_key,
+            )
+            metrics["signed_envelope_json"] = env.model_dump_json()
+
+        return bounded_arrays, n_examples, metrics
 
     def evaluate(
         self,
@@ -233,6 +276,7 @@ def build_flower_client(
         cfg,
         bootstrap_if_empty=bootstrap_if_empty,
     )
+    key_path = Path(cfg.phase5.signing.keys_dir) / f"{node_id}_priv.pem"
     client = UrjaSetuFlowerClient(
         node_id=node_id,
         vertical=resolved_vertical,
@@ -246,6 +290,8 @@ def build_flower_client(
         seed=cfg.platform.seed,
         simulate_dropout=simulate_dropout,
         force_straggler_s=straggler_delay_s,
+        signing_key_path=key_path if key_path.exists() else None,
+        mask_scale=cfg.phase5.secure_aggregation.mask_scale,
     )
     return client, buf
 
@@ -260,8 +306,9 @@ def run_flower_client(
     simulate_dropout: bool = False,
     straggler_delay_s: float = 0.0,
     max_retries: int = 10,
+    use_tls: bool | None = None,
 ) -> None:
-    """Connect Flower NumPyClient to gRPC server (with startup retry)."""
+    """Connect Flower NumPyClient to gRPC server (with startup retry and optional TLS)."""
     cfg = config or load_platform_config()
     client, buf = build_flower_client(
         node_id,
@@ -272,10 +319,20 @@ def run_flower_client(
         straggler_delay_s=straggler_delay_s,
     )
     addr = server_address or f"{cfg.phase4.grpc_host}:{cfg.phase4.ports_by_vertical[client.vertical]}"
+    tls_on = cfg.phase5.tls.enabled if use_tls is None else use_tls
+    root_certs: bytes | None = None
+    if tls_on and Path(cfg.phase5.tls.ca_cert).exists():
+        root_certs = Path(cfg.phase5.tls.ca_cert).read_bytes()
+
     try:
         for attempt in range(max_retries):
             try:
-                start_client(server_address=addr, client=client.to_client(), insecure=True)
+                start_client(
+                    server_address=addr,
+                    client=client.to_client(),
+                    root_certificates=root_certs,
+                    insecure=(root_certs is None),
+                )
                 break
             except Exception as exc:
                 if attempt == max_retries - 1:

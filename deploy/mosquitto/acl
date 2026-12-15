@@ -1,0 +1,97 @@
+# UrjaSetu Mosquitto Topic ACLs (auto-generated from config/platform.yaml)
+# Admin/orchestrator account
+user urjasetu
+topic readwrite urjasetu/#
+
+user NR
+topic readwrite urjasetu/energy/NR/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/energy/#
+
+user WR
+topic readwrite urjasetu/energy/WR/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/energy/#
+
+user SR
+topic readwrite urjasetu/energy/SR/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/energy/#
+
+user ER
+topic readwrite urjasetu/energy/ER/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/energy/#
+
+user NER
+topic readwrite urjasetu/energy/NER/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/energy/#
+
+user IND-AMR-TEX01
+topic readwrite urjasetu/industrial/IND-AMR-TEX01/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/industrial/#
+
+user IND-AMR-COLD02
+topic readwrite urjasetu/industrial/IND-AMR-COLD02/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/industrial/#
+
+user IND-AMR-PUMP03
+topic readwrite urjasetu/industrial/IND-AMR-PUMP03/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/industrial/#
+
+user CIV-AMR-CITY01
+topic readwrite urjasetu/civic/CIV-AMR-CITY01/#
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-RAJKAMAL
+topic readwrite urjasetu/civic/JNC-RAJKAMAL/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-RAJKAMAL/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-IRWIN
+topic readwrite urjasetu/civic/JNC-IRWIN/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-IRWIN/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-JAISTAMBH
+topic readwrite urjasetu/civic/JNC-JAISTAMBH/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-JAISTAMBH/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-PANCHAVATI
+topic readwrite urjasetu/civic/JNC-PANCHAVATI/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-PANCHAVATI/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-GADGE
+topic readwrite urjasetu/civic/JNC-GADGE/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-GADGE/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-CAMP
+topic readwrite urjasetu/civic/JNC-CAMP/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-CAMP/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-BADNERA
+topic readwrite urjasetu/civic/JNC-BADNERA/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-BADNERA/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
+
+user JNC-SHEGAON
+topic readwrite urjasetu/civic/JNC-SHEGAON/#
+topic read urjasetu/civic/CIV-AMR-CITY01/JNC-SHEGAON/telemetry
+topic read urjasetu/control/#
+topic read urjasetu/fl/civic/#
