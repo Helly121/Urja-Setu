@@ -56,7 +56,7 @@ const LANE_COLORS: Record<string, string> = {
   hub: '#A855F7',
 };
 
-const CARTO_DARK_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 // Primary multi-hop corridor destination per scenario so all 3 verticals animate along road edges
 const SCENARIO_CORRIDOR_CENTRE: Record<ScenarioId, number> = {
@@ -228,10 +228,9 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     map.zoomControl.setPosition('topleft');
     L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
 
-    const tileLayer = L.tileLayer(CARTO_DARK_URL, {
-      subdomains: 'abcd',
+    const tileLayer = L.tileLayer(OSM_TILE_URL, {
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      attribution: '&copy; OpenStreetMap contributors',
     });
 
     let fellBack = false;
@@ -258,13 +257,17 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     markersLayerRef.current = markersLayer;
     packetLayerRef.current = packetLayer;
 
-    const targetList = cityView ? activeCentres.filter((c) => c.no <= 8) : activeCentres;
-    const bounds = L.latLngBounds(targetList.map((c) => [c.lat, c.lng] as [number, number]));
-    map.fitBounds(bounds, {
-      padding: cityView ? [42, 42] : [36, 36],
-      maxZoom: cityView ? 13 : 11,
-      animate: false,
-    });
+    const fitActiveBounds = (animate: boolean) => {
+      const targetList = cityView ? activeCentres.filter((c) => c.no <= 8) : activeCentres;
+      const bounds = L.latLngBounds(targetList.map((c) => [c.lat, c.lng] as [number, number]));
+      map.fitBounds(bounds, {
+        padding: cityView ? [44, 44] : [36, 36],
+        maxZoom: cityView ? 14 : 12,
+        animate,
+      });
+    };
+
+    fitActiveBounds(false);
 
     const handleOffline = () => {
       if (!fellBack) {
@@ -274,15 +277,22 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     };
     window.addEventListener('offline', handleOffline);
 
+    let initialSizedFit = false;
     const ro =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
             const rect = el.getBoundingClientRect();
+            const w = Math.round(rect.width);
+            const h = Math.round(rect.height);
             setMapSize({
-              width: Math.max(320, Math.round(rect.width)),
-              height: Math.max(240, Math.round(rect.height)),
+              width: Math.max(320, w),
+              height: Math.max(240, h),
             });
             map.invalidateSize({ animate: false });
+            if (!initialSizedFit && w > 240 && h > 160) {
+              initialSizedFit = true;
+              fitActiveBounds(false);
+            }
           })
         : null;
     ro?.observe(el);
@@ -305,11 +315,12 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    map.invalidateSize({ animate: false });
     const subset = cityView ? activeCentres.filter((c) => c.no <= 8) : activeCentres;
     const bounds = L.latLngBounds(subset.map((c) => [c.lat, c.lng] as [number, number]));
     map.fitBounds(bounds, {
-      padding: cityView ? [42, 42] : [36, 36],
-      maxZoom: cityView ? 13 : 11,
+      padding: cityView ? [44, 44] : [36, 36],
+      maxZoom: cityView ? 14 : 12,
       animate: !prefersReducedMotion,
       duration: prefersReducedMotion ? 0 : 0.8,
     });
@@ -319,25 +330,27 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    map.invalidateSize({ animate: false });
     const animOpts = {
       animate: !prefersReducedMotion,
       duration: prefersReducedMotion ? 0 : 0.8,
     };
 
     if (scenario.id === 'civic_congestion') {
-      const targetPt = centreByNo.get(targetCentre.no) ?? activeCentres[0];
-      map.flyTo([targetPt.lat, targetPt.lng], 13, animOpts);
+      const subset = activeCentres.filter((c) => c.no <= 6);
+      const b = L.latLngBounds(subset.map((c) => [c.lat, c.lng] as [number, number]));
+      map.fitBounds(b, { padding: [46, 46], maxZoom: 14, ...animOpts });
     } else if (scenario.id === 'industrial_wear') {
       const pathPts = activeGraphPathNos
         .map((no) => centreByNo.get(no))
         .filter((c): c is AmravatiCentre => Boolean(c));
       if (pathPts.length >= 2) {
         const b = L.latLngBounds(pathPts.map((c) => [c.lat, c.lng] as [number, number]));
-        map.fitBounds(b, { padding: [55, 55], maxZoom: 13, ...animOpts });
+        map.fitBounds(b, { padding: [55, 55], maxZoom: 14, ...animOpts });
       }
     } else {
       const b = L.latLngBounds(activeCentres.map((c) => [c.lat, c.lng] as [number, number]));
-      map.fitBounds(b, { padding: [36, 36], maxZoom: 11, ...animOpts });
+      map.fitBounds(b, { padding: [36, 36], maxZoom: 12, ...animOpts });
     }
   }, [scenario.id, restartEpoch, prefersReducedMotion, centreByNo, activeCentres, targetCentre.no, activeGraphPathNos]);
 

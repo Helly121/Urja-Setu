@@ -54,6 +54,11 @@
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* Muted dark theme styling for keyless OpenStreetMap tiles */
+.leafletHost :global(.leaflet-tile-pane) {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(35%);
+}
+
 .leafletHost :global(.leaflet-bar a) {
   background-color: #07111f;
   color: #e2e8f0;
