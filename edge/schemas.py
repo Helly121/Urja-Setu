@@ -131,3 +131,16 @@ def build_heartbeat_topic(vertical: Vertical, node_id: str, prefix: str = "urjas
 def build_model_update_topic(vertical: Vertical, node_id: str, prefix: str = "urjasetu") -> str:
     """Canonical FL model-update topic: urjasetu/{vertical}/{node_id}/model-update."""
     return f"{prefix}/{vertical}/{node_id}/model-update"
+
+
+class ModelAvailableManifest(BaseModel):
+    """Notification pushed after an FL round so edge nodes verify SHA-256 and hot-swap ONNX."""
+
+    schema_version: str = Field(default=SCHEMA_VERSION)
+    vertical: Vertical
+    fl_round: int = Field(..., ge=1)
+    onnx_path: str
+    sha256: str = Field(..., min_length=64, max_length=64)
+    model_version: str
+    ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    is_simulated: bool = True

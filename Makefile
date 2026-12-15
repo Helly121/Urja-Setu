@@ -1,8 +1,8 @@
 PYTHON ?= python
 
-.PHONY: test test-fl test-sensors test-edge test-verticals test-frontend lint build sim-only run-local export-onnx bench-all fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
+.PHONY: test test-fl test-sensors test-edge test-verticals test-transport test-frontend lint build sim-only run-local export-onnx bench-all fl-run fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
 
-test: test-fl test-sensors test-edge test-verticals test-frontend
+test: test-fl test-sensors test-edge test-verticals test-transport test-frontend
 
 test-fl:
 	$(PYTHON) -m pytest src/fl_pipeline/test_fl.py -v
@@ -16,11 +16,17 @@ test-edge:
 test-verticals:
 	$(PYTHON) -m pytest tests/fl_verticals -v
 
+test-transport:
+	$(PYTHON) -m pytest tests/fl_transport -v
+
 test-frontend:
 	npm test
 
 bench-all:
 	$(PYTHON) -m src.fl_pipeline.run_all_verticals
+
+fl-run:
+	$(PYTHON) platform/orchestrator.py start --vertical energy --rounds 5 --algorithm fedavg
 
 lint:
 	npm run lint

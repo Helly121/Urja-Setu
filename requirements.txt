@@ -10,4 +10,5 @@ amqtt>=0.12
 onnx>=1.16
 onnxruntime>=1.18
 psutil>=5.9
+flwr>=1.14
 pytest>=7.0

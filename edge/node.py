@@ -20,6 +20,7 @@ import logging
 import os
 from pathlib import Path
 import signal
+import threading
 import time
 from typing import Any, Callable, Protocol
 import numpy as np
@@ -36,9 +37,10 @@ from .features import (
     extract_energy_features,
     extract_industrial_features,
 )
-from .inference import InferenceEngine, load_vertical_engine
+from .inference import InferenceEngine, OnnxInferenceEngine, load_vertical_engine
 from .schemas import (
     EdgeOutput,
+    ModelAvailableManifest,
     ModelUpdatePayload,
     NodeHeartbeat,
     assert_no_raw_fields,
@@ -179,6 +181,7 @@ class EdgeNodeAgent:
         self._seq_counter = 0
         self._last_fl_round = 0
         self._partitioned = False
+        self._engine_lock = threading.Lock()
         self.local_alerts: list[EdgeOutput] = []
 
         self._proc = psutil.Process()
@@ -247,12 +250,18 @@ class EdgeNodeAgent:
         win.append(reading)
 
         feats = self._extract(win)
-        score, latency_ms = self.engine.predict_proba(feats.vector)
+        with self._engine_lock:
+            score, latency_ms = self.engine.predict_proba(feats.vector)
+            active_model_version = self.engine.model_version
         self._latencies_ms.append(latency_ms)
 
         is_dropout = reading.quality_flag == "sensor_dropout" or feats.dropout_fraction > 0.25
         threshold = self._threshold()
         alert_triggered = bool(score >= threshold or is_dropout)
+
+        # Persist extracted local feature vector + self-labeled sample in SQLite for Flower FL
+        local_label = 1.0 if (reading.fault_active is not None or is_dropout) else 0.0
+        self.buffer.record_training_sample(feats.vector, local_label)
 
         if score >= 0.80 or is_dropout:
             severity = "critical"
@@ -278,7 +287,7 @@ class EdgeNodeAgent:
             severity=severity,  # type: ignore[arg-type]
             health_score=round(health_score, 2),
             inference_latency_ms=round(latency_ms, 4),
-            model_version=self.engine.model_version,
+            model_version=active_model_version,
             window_samples=feats.window_samples,
             quality_status=reading.quality_flag,
             alert_reason=feats.diagnostic_hint or ("threshold_exceeded" if alert_triggered else None),
@@ -412,6 +421,44 @@ class EdgeNodeAgent:
             is_simulated=True,
         )
 
+    def hot_swap_model(
+        self,
+        *,
+        onnx_path: str | Path,
+        expected_sha256: str,
+        fl_round: int,
+        model_version: str,
+    ) -> bool:
+        """
+        Verify SHA-256 checksum of a newly pushed quantized ONNX model and
+        atomically hot-swap the active inference engine.
+        """
+        path = Path(onnx_path)
+        if not path.exists():
+            raise FileNotFoundError(f"Hot-swap ONNX model missing: {path}")
+        actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        if actual_sha.lower() != expected_sha256.lower():
+            raise ValueError(
+                f"Checksum mismatch for {path}: expected {expected_sha256}, got {actual_sha}"
+            )
+        new_engine = OnnxInferenceEngine(
+            model_path=path,
+            model_version=model_version,
+            intra_op_threads=self.config.edge.resource_budget.soft_cpu_threads,
+        )
+        with self._engine_lock:
+            self.engine = new_engine
+            self._last_fl_round = max(self._last_fl_round, fl_round)
+        logger.info(
+            "[HOT-SWAP] node=%s vertical=%s round=%d model=%s sha256=%s",
+            self.node_id,
+            self.vertical,
+            fl_round,
+            model_version,
+            actual_sha[:12],
+        )
+        return True
+
     def emit_heartbeat(self) -> NodeHeartbeat:
         """Build and publish NodeHeartbeat if uplink is online."""
         hb = self.build_heartbeat()
@@ -456,6 +503,10 @@ def run_edge_node(
         uplink=uplink,
     )
 
+    model_topic = cfg.phase4.model_available_topic_template.format(
+        prefix=cfg.mqtt.topic_prefix, vertical=agent.vertical
+    )
+
     def _on_connect(
         c: mqtt.Client,
         userdata: object,
@@ -467,6 +518,7 @@ def run_edge_node(
         uplink.set_connected(True)
         c.subscribe(agent.subscribe_topic, qos=cfg.mqtt.qos)
         c.subscribe(cfg.mqtt.partition_topic, qos=cfg.mqtt.qos)
+        c.subscribe(model_topic, qos=cfg.mqtt.qos)
         logger.info(
             "[EDGE-ONLINE] node=%s vertical=%s subscribed=%s",
             agent.node_id,
@@ -492,6 +544,15 @@ def run_edge_node(
                 cmd = PartitionCommand.model_validate_json(payload_str)
                 if cmd.node_id in ("*", agent.node_id):
                     agent.set_partitioned(cmd.partitioned)
+                return
+            if msg.topic == model_topic:
+                manifest = ModelAvailableManifest.model_validate_json(payload_str)
+                agent.hot_swap_model(
+                    onnx_path=manifest.onnx_path,
+                    expected_sha256=manifest.sha256,
+                    fl_round=manifest.fl_round,
+                    model_version=manifest.model_version,
+                )
                 return
             reading = SensorReading.model_validate_json(payload_str)
             agent.process_reading(reading)

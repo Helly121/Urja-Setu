@@ -326,6 +326,25 @@ class Phase3Config(BaseModel):
     energy: Phase3EnergyConfig
 
 
+class Phase4Config(BaseModel):
+    grpc_host: str
+    ports_by_vertical: dict[str, int]
+    default_rounds: int
+    local_epochs: int
+    batch_size: int
+    lr: float
+    min_fit_clients: int
+    min_available_clients: int
+    round_db_path: str
+    round_json_dir: str
+    live_models_dir: str
+    round_metrics_topic_template: str
+    model_available_topic_template: str
+    default_straggler_delay_s: float
+    default_dropout_prob: float
+    min_local_samples: int
+
+
 class PlatformConfig(BaseModel):
     platform: PlatformMetaConfig
     ports: PortsConfig
@@ -334,6 +353,7 @@ class PlatformConfig(BaseModel):
     differential_privacy: DifferentialPrivacyConfig
     verticals: VerticalsConfig
     phase3: Phase3Config
+    phase4: Phase4Config
     raw: dict[str, Any] = Field(default_factory=dict, exclude=True)
 
 
