@@ -28,6 +28,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
   const [presenterMode, setPresenterMode] = useState<boolean>(false);
   const [mapMode, setMapMode] = useState<MapMode>('real');
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
+  const [restartEpoch, setRestartEpoch] = useState<number>(0);
   const eventLogRef = useRef<HTMLDivElement | null>(null);
   const stopGuidedDemo = data.stopGuidedDemo;
 
@@ -118,7 +119,10 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
             </button>
             <button
               type="button"
-              onClick={data.restart}
+              onClick={() => {
+                data.restart();
+                setRestartEpoch((n) => n + 1);
+              }}
               className="inline-flex items-center gap-1 px-2.5 py-1 border-l border-[#1E3A5F] hover:bg-[#0D233D] text-slate-300"
               title="Restart cycle"
             >
@@ -245,6 +249,11 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
             sites={data.sitesWithRuntime}
             scenario={data.scenario}
             cycle={data.cycle}
+            session={session}
+            activeScenarioDecision={data.activeScenarioDecision}
+            onApproveCycleDecision={() => void data.approveAndAct()}
+            onRejectCycleDecision={() => void data.rejectCycleDecision()}
+            restartEpoch={restartEpoch}
             cityView={data.cityView}
             onToggleCityView={() => data.setCityView(!data.cityView)}
             mapMode={mapMode}
@@ -302,7 +311,10 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
               session={session}
               kpis={data.kpis}
               onApproveAndAct={() => void data.approveAndAct()}
-              onRestart={data.restart}
+              onRestart={() => {
+                data.restart();
+                setRestartEpoch((n) => n + 1);
+              }}
             />
           </div>
 

@@ -47,5 +47,10 @@ describe('Amravati Centres & Road Graph (M1)', () => {
       }
       assert.equal(Number(hopSum.toFixed(1)), res.totalKm);
     }
+
+    // Scenario corridors are multi-hop paths along road links
+    assert.ok(pathTo(0, 6).length >= 3, 'Energy corridor (0 -> Badnera 6) should be multi-hop');
+    assert.ok(pathTo(0, 7).length >= 3, 'Industrial corridor (0 -> MIDC 7) should be multi-hop');
+    assert.ok(pathTo(0, 2).length >= 3, 'Civic corridor (0 -> Irwin Chowk 2) should be multi-hop');
   });
 });
