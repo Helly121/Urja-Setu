@@ -10,9 +10,11 @@
  */
 
 import experimentDataRaw from './federatedExperimentResults.json';
+import verticalResultsRaw from './verticalResults.json';
 import type { FederatedExperimentPayload } from '../types/fl';
 
 const experimentData = experimentDataRaw as unknown as FederatedExperimentPayload;
+export const VERTICAL_RESULTS = verticalResultsRaw;
 
 // ============================================================================
 // PRIVACY BUDGET (from experiment results)
@@ -143,18 +145,29 @@ export const MODEL_PERFORMANCE = {
   /** Test ROC-AUC score */
   testRocAuc: finalRound.test_roc_auc,
   
-  /** Test F1 score */
-  testF1: finalRound.test_f1,
+  /** Primary reported F1 (Platt-calibrated DP-FedAvg) */
+  testF1: verticalResultsRaw.energy.headline_dp_fedavg.primary_calibrated_f1,
+
+  /** Raw uncalibrated F1 before Platt scaling / threshold tuning (preserved for transparency) */
+  rawUncalibratedF1: finalRound.test_f1,
   
   /** Test accuracy */
   testAccuracy: finalRound.test_accuracy,
   
-  /** Test precision */
-  testPrecision: finalRound.test_precision,
-  
-  /** Test recall */
-  testRecall: finalRound.test_recall,
+  /** Primary calibrated precision */
+  testPrecision: verticalResultsRaw.energy.headline_dp_fedavg.primary_calibrated_precision,
+
+  /** Primary calibrated recall */
+  testRecall: verticalResultsRaw.energy.headline_dp_fedavg.primary_calibrated_recall,
+
+  /** Raw uncalibrated precision & recall */
+  rawUncalibratedPrecision: finalRound.test_precision,
+  rawUncalibratedRecall: finalRound.test_recall,
 } as const;
+
+export const INDUSTRIAL_BENCHMARKS = verticalResultsRaw.industrial;
+export const CIVIC_OPTIMIZATION = verticalResultsRaw.civic;
+export const ENERGY_FEEDER_INSIGHTS = verticalResultsRaw.energy;
 
 // ============================================================================
 // FORMATTING HELPERS

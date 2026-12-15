@@ -183,7 +183,7 @@ def run_energy_decision_support(config: PlatformConfig | None = None) -> dict[st
             for cid in fc_train
         ]
         fc_srv = FederatedServer(clients=fc_clients, global_test_data=fc_test, input_dim=30, seed=seed, task="regression")
-        fc_srv.run_training_loop(total_rounds=10, local_epochs=2, mu=0.0, dp_sigma=dp.noise_multiplier_sigma, l2_clip_norm=dp.clipping_norm_C)
+        fc_srv.run_training_loop(total_rounds=10, local_epochs=2, mu=0.0, dp_sigma=p3.regression_dp_sigma, l2_clip_norm=p3.regression_clip_norm_C)
         dm = compute_regression_metrics(fc_test["y"], fc_srv.global_model.predict_values(fc_test["X"]))
         demand_maes.append(dm["mae"])
 

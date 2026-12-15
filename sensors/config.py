@@ -319,6 +319,8 @@ class Phase3Config(BaseModel):
     local_epochs: int
     batch_size: int
     lr: float
+    regression_dp_sigma: float
+    regression_clip_norm_C: float
     industrial: Phase3IndustrialConfig
     civic: Phase3CivicConfig
     energy: Phase3EnergyConfig

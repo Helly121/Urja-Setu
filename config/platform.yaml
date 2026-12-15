@@ -329,6 +329,8 @@ phase3:
   local_epochs: 3
   batch_size: 32
   lr: 0.005
+  regression_dp_sigma: 0.20
+  regression_clip_norm_C: 0.25
   industrial:
     samples_per_factory: 260
     global_test_ratio: 0.20

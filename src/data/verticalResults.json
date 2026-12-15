@@ -1,0 +1,335 @@
+{
+  "metadata": {
+    "suite": "UrjaSetu PS-06 Multi-Vertical Benchmarks",
+    "generated_at": "2026-12-15T05:41:17.573793+00:00",
+    "is_simulated": true,
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "fl_rounds": 20,
+    "local_epochs": 3,
+    "dp_sigma": 0.5,
+    "dp_clip_norm_C": 1.0,
+    "registered_models": [
+      "energy_theft",
+      "industrial_fault",
+      "industrial_rul",
+      "civic_traffic_forecast"
+    ]
+  },
+  "energy": {
+    "is_simulated": true,
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "headline_dp_fedavg": {
+      "primary_calibrated_f1": 0.7123287671232876,
+      "primary_calibrated_precision": 1.0,
+      "primary_calibrated_recall": 0.5531914893617021,
+      "before_calibration_raw_f1": 0.30085470085470084,
+      "before_calibration_precision": 0.17922606924643583,
+      "before_calibration_recall": 0.9361702127659575,
+      "multiseed_platt_f1": {
+        "mean": 0.7251,
+        "std": 0.0507
+      },
+      "multiseed_threshold_tuned_f1": {
+        "mean": 0.712,
+        "std": 0.0695
+      },
+      "multiseed_raw_f1": {
+        "mean": 0.4092,
+        "std": 0.1796
+      },
+      "multiseed_roc_auc": {
+        "mean": 0.8444,
+        "std": 0.0295
+      }
+    },
+    "feeder_theft_risk_ranking": {
+      "precision_at_10pct": {
+        "mean": 0.7873,
+        "std": 0.1128
+      },
+      "precision_at_15pct": {
+        "mean": 0.5462,
+        "std": 0.0719
+      },
+      "top_feeders_seed42": [
+        {
+          "feeder_id": "FDR-ER-09",
+          "region": "ER",
+          "mean_theft_risk": 0.1645,
+          "high_risk_meters": 7,
+          "true_anomalies": 11
+        },
+        {
+          "feeder_id": "FDR-ER-04",
+          "region": "ER",
+          "mean_theft_risk": 0.1582,
+          "high_risk_meters": 6,
+          "true_anomalies": 7
+        },
+        {
+          "feeder_id": "FDR-SR-08",
+          "region": "SR",
+          "mean_theft_risk": 0.1383,
+          "high_risk_meters": 6,
+          "true_anomalies": 9
+        },
+        {
+          "feeder_id": "FDR-NR-01",
+          "region": "NR",
+          "mean_theft_risk": 0.1376,
+          "high_risk_meters": 5,
+          "true_anomalies": 9
+        },
+        {
+          "feeder_id": "FDR-WR-12",
+          "region": "WR",
+          "mean_theft_risk": 0.1376,
+          "high_risk_meters": 6,
+          "true_anomalies": 9
+        },
+        {
+          "feeder_id": "FDR-NER-10",
+          "region": "NER",
+          "mean_theft_risk": 0.1374,
+          "high_risk_meters": 5,
+          "true_anomalies": 10
+        }
+      ]
+    },
+    "demand_forecast": {
+      "dp_fedavg_normalized_mae": {
+        "mean": 0.1491,
+        "std": 0.0159
+      }
+    }
+  },
+  "industrial": {
+    "is_simulated": true,
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "factory_count": 5,
+    "factories": {
+      "IND-AMR-TEX01": {
+        "name": "Amravati MIDC Textile Spinning Unit",
+        "machine_type": "motor",
+        "load_scale": 1.0,
+        "noise_scale": 0.025,
+        "failure_rate": 0.14
+      },
+      "IND-AMR-COLD02": {
+        "name": "Nandgaon Peth Cold Storage Facility",
+        "machine_type": "pump",
+        "load_scale": 1.25,
+        "noise_scale": 0.035,
+        "failure_rate": 0.1
+      },
+      "IND-AMR-PUMP03": {
+        "name": "MIDC Central Effluent Pump Station",
+        "machine_type": "pump",
+        "load_scale": 1.15,
+        "noise_scale": 0.045,
+        "failure_rate": 0.22
+      },
+      "IND-AMR-FNDRY04": {
+        "name": "Badnera Heavy Metal Foundry",
+        "machine_type": "cnc",
+        "load_scale": 1.45,
+        "noise_scale": 0.06,
+        "failure_rate": 0.26
+      },
+      "IND-AMR-AGRO05": {
+        "name": "Amravati Cotton Ginning & Oil Mill",
+        "machine_type": "motor",
+        "load_scale": 0.85,
+        "noise_scale": 0.03,
+        "failure_rate": 0.18
+      }
+    },
+    "task_a_fault_classification": {
+      "centralized": {
+        "roc_auc": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "f1_score": {
+          "mean": 0.9495,
+          "std": 0.0342
+        }
+      },
+      "local_only": {
+        "roc_auc": {
+          "mean": 0.9869,
+          "std": 0.0101
+        },
+        "f1_score": {
+          "mean": 0.8266,
+          "std": 0.0552
+        }
+      },
+      "dp_fedavg": {
+        "roc_auc": {
+          "mean": 0.9965,
+          "std": 0.0018
+        },
+        "f1_score": {
+          "mean": 0.9197,
+          "std": 0.0208
+        },
+        "raw_f1_before_tuning": {
+          "mean": 0.897,
+          "std": 0.0296
+        }
+      },
+      "dp_fedprox": {
+        "roc_auc": {
+          "mean": 0.9964,
+          "std": 0.002
+        },
+        "f1_score": {
+          "mean": 0.9186,
+          "std": 0.0277
+        },
+        "raw_f1_before_tuning": {
+          "mean": 0.8973,
+          "std": 0.0504
+        }
+      }
+    },
+    "task_b_rul_regression": {
+      "onnx_exported": true,
+      "onnx_path": "edge/models/industrial_rul_fp32.onnx",
+      "centralized": {
+        "mae_hours": {
+          "mean": 10.5717,
+          "std": 4.2894
+        },
+        "asymmetric_late_penalty": {
+          "mean": 1.307,
+          "std": 0.7734
+        }
+      },
+      "local_only": {
+        "mae_hours": {
+          "mean": 21.1184,
+          "std": 2.3609
+        },
+        "asymmetric_late_penalty": {
+          "mean": 18.2559,
+          "std": 6.9973
+        }
+      },
+      "dp_fedavg": {
+        "mae_hours": {
+          "mean": 20.2524,
+          "std": 4.7095
+        },
+        "asymmetric_late_penalty": {
+          "mean": 9.5809,
+          "std": 5.7151
+        }
+      },
+      "dp_fedprox": {
+        "mae_hours": {
+          "mean": 19.8882,
+          "std": 3.3517
+        },
+        "asymmetric_late_penalty": {
+          "mean": 8.367,
+          "std": 3.1999
+        }
+      }
+    }
+  },
+  "civic": {
+    "is_simulated": true,
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "horizon_minutes": 15,
+    "junction_count": 8,
+    "traffic_queue_forecast_mae_vehicles": {
+      "centralized": {
+        "mean": 1.5309,
+        "std": 0.4245
+      },
+      "local_only": {
+        "mean": 2.4951,
+        "std": 0.5653
+      },
+      "dp_fedavg": {
+        "mean": 3.0157,
+        "std": 1.6161
+      }
+    },
+    "adaptive_signal_optimization": {
+      "method": "Webster Optimal Green Split (Predicted 15-min Flow)",
+      "fixed_avg_delay_s": {
+        "mean": 38.3904,
+        "std": 0.1074
+      },
+      "adaptive_avg_delay_s": {
+        "mean": 33.4,
+        "std": 0.166
+      },
+      "delay_reduction_pct": {
+        "mean": 12.994,
+        "std": 0.6062
+      }
+    },
+    "resource_optimization": {
+      "streetlight_dimming": {
+        "baseline_kwh_per_night": {
+          "mean": 407.0,
+          "std": 0.0
+        },
+        "optimized_kwh_per_night": {
+          "mean": 305.248,
+          "std": 11.148
+        },
+        "energy_saved_pct": {
+          "mean": 25.0,
+          "std": 2.7386
+        }
+      },
+      "water_pump_scheduler": {
+        "baseline_peak_kwh": {
+          "mean": 171.882,
+          "std": 1.6931
+        },
+        "scheduled_peak_kwh": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "peak_energy_saved_pct": {
+          "mean": 100.0,
+          "std": 0.0
+        },
+        "tariff_cost_saved_pct": {
+          "mean": 6.06,
+          "std": 2.2251
+        }
+      }
+    }
+  }
+}

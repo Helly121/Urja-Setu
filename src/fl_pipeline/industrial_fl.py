@@ -251,8 +251,8 @@ def _run_industrial_task_a_single_seed(seed: int, cfg: PlatformConfig) -> dict[s
             total_rounds=p3_all.fl_rounds,
             local_epochs=p3_all.local_epochs,
             mu=mu,
-            dp_sigma=dp.noise_multiplier_sigma,
-            l2_clip_norm=dp.clipping_norm_C,
+            dp_sigma=p3_all.regression_dp_sigma,
+            l2_clip_norm=p3_all.regression_clip_norm_C,
         )
         raw_probs = server.global_model.predict_proba(g_test["X"])
         raw_m = compute_binary_metrics(g_test["y"], raw_probs, threshold=0.5)
@@ -342,8 +342,8 @@ def _run_industrial_task_b_single_seed(
             total_rounds=p3_all.fl_rounds,
             local_epochs=p3_all.local_epochs,
             mu=mu,
-            dp_sigma=dp.noise_multiplier_sigma,
-            l2_clip_norm=dp.clipping_norm_C,
+            dp_sigma=p3_all.regression_dp_sigma,
+            l2_clip_norm=p3_all.regression_clip_norm_C,
         )
         if export_onnx and export_rul_onnx_path is not None:
             export_mlp_weights_to_onnx(

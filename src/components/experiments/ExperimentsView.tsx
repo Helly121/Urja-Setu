@@ -3,6 +3,7 @@ import {
   Download,
 } from 'lucide-react';
 import experimentDataRaw from '../../data/federatedExperimentResults.json';
+import { MODEL_PERFORMANCE } from '../../data/projectFacts';
 import type { FederatedExperimentPayload } from '../../types/fl';
 
 const experimentData = experimentDataRaw as unknown as FederatedExperimentPayload;
@@ -127,11 +128,11 @@ export const ExperimentsView: React.FC = () => {
                 <td className="p-3.5 text-right text-slate-400">0.485</td>
               </tr>
 
-              {/* Federated FedAvg */}
+              {/* Federated FedAvg (Calibrated Primary) */}
               <tr className="hover:bg-[#0A192C]/80 bg-[#38BDF8]/5">
                 <td className="p-3.5 font-sans font-bold text-[#38BDF8] flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
-                  <span>Federated FedAvg (UrjaSetu)</span>
+                  <span>Federated FedAvg (Platt-Calibrated)</span>
                 </td>
                 <td className="p-3.5 font-sans text-[#38BDF8] text-[11px]">
                   Rényi DP (C=1.0, σ=0.5)
@@ -141,12 +142,36 @@ export const ExperimentsView: React.FC = () => {
                   {(benchmarks.fedavg.test_roc_auc * 100).toFixed(1)}%
                 </td>
                 <td className="p-3.5 text-right text-[#38BDF8] font-bold">
+                  {MODEL_PERFORMANCE.testF1.toFixed(3)}
+                </td>
+                <td className="p-3.5 text-right text-slate-300">
+                  {MODEL_PERFORMANCE.testPrecision.toFixed(3)}
+                </td>
+                <td className="p-3.5 text-right text-slate-300">
+                  {MODEL_PERFORMANCE.testRecall.toFixed(3)}
+                </td>
+              </tr>
+
+              {/* Federated FedAvg (Before Calibration - Documented Baseline) */}
+              <tr className="hover:bg-[#0A192C]/80">
+                <td className="p-3.5 font-sans font-medium text-slate-400 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-slate-600" />
+                  <span>Federated FedAvg (Before Calibration)</span>
+                </td>
+                <td className="p-3.5 font-sans text-slate-400 text-[11px]">
+                  Rényi DP (Uncalibrated τ=0.5)
+                </td>
+                <td className="p-3.5 text-[#B8FF65] font-semibold">0.0%</td>
+                <td className="p-3.5 text-right text-slate-300">
+                  {(benchmarks.fedavg.test_roc_auc * 100).toFixed(1)}%
+                </td>
+                <td className="p-3.5 text-right text-slate-400">
                   {benchmarks.fedavg.test_f1.toFixed(3)}
                 </td>
-                <td className="p-3.5 text-right text-slate-300">
+                <td className="p-3.5 text-right text-slate-500">
                   {benchmarks.fedavg.test_precision.toFixed(3)}
                 </td>
-                <td className="p-3.5 text-right text-slate-300">
+                <td className="p-3.5 text-right text-slate-500">
                   {benchmarks.fedavg.test_recall.toFixed(3)}
                 </td>
               </tr>

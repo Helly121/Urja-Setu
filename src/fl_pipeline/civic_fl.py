@@ -352,8 +352,8 @@ def run_civic_benchmarks(config: PlatformConfig | None = None) -> dict[str, Any]
             total_rounds=p3.fl_rounds,
             local_epochs=p3.local_epochs,
             mu=0.0,
-            dp_sigma=dp.noise_multiplier_sigma,
-            l2_clip_norm=dp.clipping_norm_C,
+            dp_sigma=p3.regression_dp_sigma,
+            l2_clip_norm=p3.regression_clip_norm_C,
         )
         fl_m = compute_regression_metrics(
             g_test["y"] * QUEUE_SCALE_VEHICLES,
