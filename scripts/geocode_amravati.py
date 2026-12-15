@@ -20,9 +20,9 @@ OUT_PATH = ROOT / "src" / "data" / "amravatiGeocode.json"
 USER_AGENT = "UrjaSetu-Amravati-Geocoder/1.0 (hackathon-demo; offline-cache)"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 
-# Plausible Amravati district bounding box (lat 20.7-21.6, lng 77.2-78.1)
-LAT_MIN, LAT_MAX = 20.7, 21.6
-LNG_MIN, LNG_MAX = 77.2, 78.1
+# Plausible Amravati district bounding box matching maharashtra.json (lat 20.5-21.8, lng 76.6-78.5)
+LAT_MIN, LAT_MAX = 20.5, 21.8
+LNG_MIN, LNG_MAX = 76.6, 78.5
 
 # Candidate centres numbered 0..12 per M1.1 specification
 CANDIDATES = [
@@ -177,6 +177,120 @@ CANDIDATES = [
         ],
         "fallback": (21.2980, 77.5180),
     },
+    {
+        "no": 13,
+        "name": "Warud",
+        "kind": "substation",
+        "lane": "energy",
+        "siteIds": ["AMR-SUB-05"],
+        "queries": [
+            "Warud, Amravati, Maharashtra, India",
+        ],
+        "fallback": (21.4665, 78.2662),
+    },
+    {
+        "no": 14,
+        "name": "Chandur Bazar",
+        "kind": "substation",
+        "lane": "energy",
+        "siteIds": ["AMR-SUB-03"],
+        "queries": [
+            "Chandur Bazar, Amravati, Maharashtra, India",
+        ],
+        "fallback": (21.2419, 77.7438),
+    },
+    {
+        "no": 15,
+        "name": "Anjangaon Surji",
+        "kind": "substation",
+        "lane": "energy",
+        "siteIds": ["AMR-SUB-04"],
+        "queries": [
+            "Anjangaon Surji, Amravati, Maharashtra, India",
+            "Anjangaon, Amravati, Maharashtra, India",
+        ],
+        "fallback": (21.1618, 77.3108),
+    },
+    {
+        "no": 16,
+        "name": "Chikhaldara",
+        "kind": "town",
+        "lane": "civic",
+        "siteIds": ["AMR-UTL-01"],
+        "queries": [
+            "Chikhaldara, Amravati, Maharashtra, India",
+        ],
+        "fallback": (21.4043, 77.3264),
+    },
+    {
+        "no": 17,
+        "name": "Dharni",
+        "kind": "substation",
+        "lane": "energy",
+        "siteIds": ["AMR-SUB-03"],
+        "queries": [
+            "Dharni, Amravati, Maharashtra, India",
+        ],
+        "fallback": (21.5767, 77.0186),
+    },
+    {
+        "no": 18,
+        "name": "Chandur Railway",
+        "kind": "substation",
+        "lane": "energy",
+        "siteIds": ["AMR-SUB-02"],
+        "queries": [
+            "Chandur Railway, Amravati, Maharashtra, India",
+            "Chandur, Amravati, Maharashtra, India",
+        ],
+        "fallback": (20.8165, 77.9774),
+    },
+    {
+        "no": 19,
+        "name": "Dhamangaon Railway",
+        "kind": "factory",
+        "lane": "industrial",
+        "siteIds": ["AMR-IND-01"],
+        "queries": [
+            "Dhamangaon Railway, Amravati, Maharashtra, India",
+            "Dhamangaon, Amravati, Maharashtra, India",
+        ],
+        "fallback": (20.7717, 78.1419),
+    },
+    {
+        "no": 20,
+        "name": "Nandgaon Khandeshwar",
+        "kind": "substation",
+        "lane": "energy",
+        "siteIds": ["AMR-SUB-02"],
+        "queries": [
+            "Nandgaon Khandeshwar, Amravati, Maharashtra, India",
+        ],
+        "fallback": (20.6621, 77.6946),
+    },
+    {
+        "no": 21,
+        "name": "Tiwsa",
+        "kind": "town",
+        "lane": "civic",
+        "siteIds": ["AMR-UTL-01"],
+        "queries": [
+            "Tiwsa, Amravati, Maharashtra, India",
+            "Tiosa, Amravati, Maharashtra, India",
+        ],
+        "fallback": (21.0840, 78.0365),
+    },
+    {
+        "no": 22,
+        "name": "Bhatkuli",
+        "kind": "town",
+        "lane": "civic",
+        "siteIds": ["AMR-SUB-04"],
+        "queries": [
+            "Bhatkuli, Amravati, Maharashtra, India",
+        ],
+        "fallback": (20.9182, 77.6194),
+    },
 ]
 
 
@@ -207,10 +321,33 @@ def query_nominatim(query: str) -> dict | None:
 
 
 def main() -> int:
+    refresh_all = "--refresh-all" in sys.argv[1:]
+    existing_by_no: dict[int, dict] = {}
+    if not refresh_all and OUT_PATH.exists():
+        try:
+            prev = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+            for item in prev.get("centres", []):
+                if item.get("verified"):
+                    existing_by_no[int(item["no"])] = item
+        except (OSError, json.JSONDecodeError):
+            existing_by_no = {}
+
     results = []
     network_failed = False
 
     for c in CANDIDATES:
+        cached = existing_by_no.get(int(c["no"]))
+        if cached and cached.get("name") == c["name"]:
+            results.append(
+                {
+                    **cached,
+                    "kind": c["kind"],
+                    "lane": c["lane"],
+                    "siteIds": c["siteIds"],
+                }
+            )
+            continue
+
         matched = None
         used_query = c["queries"][0]
         if not network_failed:

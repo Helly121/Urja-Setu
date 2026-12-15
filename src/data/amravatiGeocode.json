@@ -210,6 +210,166 @@
       "display_name": "Paratwada, Achalpur, Amravati, Maharashtra, 444800, India",
       "osm_type": "node",
       "osm_id": 245694157
+    },
+    {
+      "no": 13,
+      "name": "Warud",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-05"
+      ],
+      "lat": 21.471406,
+      "lng": 78.28288,
+      "verified": true,
+      "query": "Warud, Amravati, Maharashtra, India",
+      "display_name": "Warud, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 10330558
+    },
+    {
+      "no": 14,
+      "name": "Chandur Bazar",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-03"
+      ],
+      "lat": 21.23757,
+      "lng": 77.747937,
+      "verified": true,
+      "query": "Chandur Bazar, Amravati, Maharashtra, India",
+      "display_name": "Chandur Bazar, Chandurbazar, Amravati, Maharashtra, 444704, India",
+      "osm_type": "node",
+      "osm_id": 3085604454
+    },
+    {
+      "no": 15,
+      "name": "Anjangaon Surji",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-04"
+      ],
+      "lat": 21.121372,
+      "lng": 77.300304,
+      "verified": true,
+      "query": "Anjangaon Surji, Amravati, Maharashtra, India",
+      "display_name": "Anjangaon Surji, Amravati, Maharashtra, 444705, India",
+      "osm_type": "relation",
+      "osm_id": 10330564
+    },
+    {
+      "no": 16,
+      "name": "Chikhaldara",
+      "kind": "town",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-UTL-01"
+      ],
+      "lat": 21.476398,
+      "lng": 77.275779,
+      "verified": true,
+      "query": "Chikhaldara, Amravati, Maharashtra, India",
+      "display_name": "Chikhaldara, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 10330565
+    },
+    {
+      "no": 17,
+      "name": "Dharni",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-03"
+      ],
+      "lat": 21.562379,
+      "lng": 76.890479,
+      "verified": true,
+      "query": "Dharni, Amravati, Maharashtra, India",
+      "display_name": "Dharni, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 14163419
+    },
+    {
+      "no": 18,
+      "name": "Chandur Railway",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-02"
+      ],
+      "lat": 20.764872,
+      "lng": 77.973035,
+      "verified": true,
+      "query": "Chandur Railway, Amravati, Maharashtra, India",
+      "display_name": "Chandur Railway, Amravati, Maharashtra, 444904, India",
+      "osm_type": "relation",
+      "osm_id": 10330552
+    },
+    {
+      "no": 19,
+      "name": "Dhamangaon Railway",
+      "kind": "factory",
+      "lane": "industrial",
+      "siteIds": [
+        "AMR-IND-01"
+      ],
+      "lat": 20.793374,
+      "lng": 78.177999,
+      "verified": true,
+      "query": "Dhamangaon Railway, Amravati, Maharashtra, India",
+      "display_name": "Dhamangaon Railway, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 10330551
+    },
+    {
+      "no": 20,
+      "name": "Nandgaon Khandeshwar",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-02"
+      ],
+      "lat": 20.696614,
+      "lng": 77.763455,
+      "verified": true,
+      "query": "Nandgaon Khandeshwar, Amravati, Maharashtra, India",
+      "display_name": "Nandgaon-Khandeshwar, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 10330553
+    },
+    {
+      "no": 21,
+      "name": "Tiwsa",
+      "kind": "town",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-UTL-01"
+      ],
+      "lat": 21.087066,
+      "lng": 78.065475,
+      "verified": true,
+      "query": "Tiwsa, Amravati, Maharashtra, India",
+      "display_name": "Teosa, Amravati, Maharashtra, 444903, India",
+      "osm_type": "node",
+      "osm_id": 245692804
+    },
+    {
+      "no": 22,
+      "name": "Bhatkuli",
+      "kind": "town",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-SUB-04"
+      ],
+      "lat": 20.986805,
+      "lng": 77.59057,
+      "verified": true,
+      "query": "Bhatkuli, Amravati, Maharashtra, India",
+      "display_name": "Bhatkuli, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 10330555
     }
   ]
 }

@@ -54,7 +54,7 @@ export const MAP_VISUAL_CONFIG = {
   linkOpacity: 0.5,
   labelFontPx: 11,
   labelMaxWidthPx: 140,
-  districtPriorityNos: [0, 6, 9, 10, 11] as number[],
+  districtPriorityNos: [0, 6, 9, 10, 11, 13, 15, 16, 17, 19] as number[],
 } as const;
 
 interface PrivacyComparisonStats {
@@ -255,6 +255,9 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
   const [highlightDistrict, setHighlightDistrict] = useState<boolean>(true);
   const [currentZoom, setCurrentZoom] = useState<number>(10);
   const [hoveredCentreNo, setHoveredCentreNo] = useState<number | null>(null);
+  const [clickedCentreNo, setClickedCentreNo] = useState<number | null>(null);
+  const clickedCentreNoRef = useRef<number | null>(null);
+  clickedCentreNoRef.current = clickedCentreNo;
   const [layoutTick, setLayoutTick] = useState<number>(0);
 
   const activeCentres = calibrateMode ? calibratedCentres : centres;
@@ -308,9 +311,15 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
 
   const selectedCentre = useMemo(() => {
     if (!selectedSiteId) return null;
+    if (clickedCentreNo !== null) {
+      const clicked = centreByNo.get(clickedCentreNo);
+      if (clicked && clicked.siteIds.some((did) => siteByDisplayId.get(did)?.site.id === selectedSiteId)) {
+        return clicked;
+      }
+    }
     const base = findCentreForSiteId(selectedSiteId);
     return base ? centreByNo.get(base.no) ?? base : null;
-  }, [selectedSiteId, centreByNo]);
+  }, [selectedSiteId, clickedCentreNo, centreByNo, siteByDisplayId]);
 
   const hostedRowsForSelected = useMemo(() => {
     if (!selectedCentre) return [];
@@ -1013,9 +1022,16 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
           if (!primaryRow) return;
           const alreadySameCentre =
             selectedSiteIdRef.current !== null &&
-            c.siteIds.some((did) => siteByDisplayId.get(did)?.site.id === selectedSiteIdRef.current);
-          prevSelectedCentreNoRef.current = c.no;
-          onSelectSiteRef.current(alreadySameCentre ? null : primaryRow.site.id);
+            c.siteIds.some((did) => siteByDisplayId.get(did)?.site.id === selectedSiteIdRef.current) &&
+            (clickedCentreNoRef.current === null || clickedCentreNoRef.current === c.no);
+          if (alreadySameCentre) {
+            setClickedCentreNo(null);
+            onSelectSiteRef.current(null);
+          } else {
+            prevSelectedCentreNoRef.current = c.no;
+            setClickedCentreNo(c.no);
+            onSelectSiteRef.current(primaryRow.site.id);
+          }
         });
         if (calibrateMode) {
           marker.on('dragend', () => {
@@ -1463,7 +1479,10 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onSelectSite(null)}
+                onClick={() => {
+                  setClickedCentreNo(null);
+                  onSelectSite(null);
+                }}
                 className="text-slate-400 hover:text-white"
                 aria-label="Close node details"
               >

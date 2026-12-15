@@ -6,13 +6,13 @@ import { AMRAVATI_ADJACENCY, AMRAVATI_EDGES, pathTo, shortestPathByKm } from './
 import { clusterCentresInScreenSpace, selectNonOverlappingLabels } from './mapLayout.ts';
 
 describe('Amravati Centres & Road Graph (M1)', () => {
-  it('loads all 13 verified centres in Amravati district and maps all 16 existing sites', () => {
-    assert.equal(centres.length, 13);
+  it('loads all 23 verified centres in Amravati district and maps all 16 existing sites', () => {
+    assert.equal(centres.length, 23);
     for (let i = 0; i < centres.length; i++) {
       assert.equal(centres[i].no, i);
       assert.equal(centres[i].verified, true, `centre ${centres[i].name} should be verified`);
-      assert.ok(centres[i].lat >= 20.7 && centres[i].lat <= 21.6);
-      assert.ok(centres[i].lng >= 77.2 && centres[i].lng <= 78.1);
+      assert.ok(centres[i].lat >= 20.5 && centres[i].lat <= 21.8);
+      assert.ok(centres[i].lng >= 76.6 && centres[i].lng <= 78.5);
     }
 
     for (const s of sites) {
@@ -22,7 +22,7 @@ describe('Amravati Centres & Road Graph (M1)', () => {
   });
 
   it('builds a single connected graph with positive road distances and computes Dijkstra shortest paths', () => {
-    assert.ok(AMRAVATI_EDGES.length >= 13);
+    assert.ok(AMRAVATI_EDGES.length >= 23);
     for (const e of AMRAVATI_EDGES) {
       assert.notEqual(e.a, e.b);
       assert.ok(e.km > 0);

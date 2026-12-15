@@ -47,7 +47,7 @@ const parsedGeocode = geocodeRaw as GeocodePayload;
 /** Keep existing 16 sites array intact */
 export const sites: AmravatiSite[] = AMRAVATI_SITES;
 
-/** 13 major Amravati centres geocoded offline via OpenStreetMap Nominatim (cached in amravatiGeocode.json) */
+/** 23 Amravati district centres geocoded offline via OpenStreetMap Nominatim (cached in amravatiGeocode.json) */
 export const centres: AmravatiCentre[] = parsedGeocode.centres.map((c) => ({
   no: c.no,
   name: c.name,
