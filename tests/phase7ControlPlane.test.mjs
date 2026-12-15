@@ -54,8 +54,8 @@ describe('Phase 7 Frontend RBAC Role Gating', () => {
     assert.equal(isNavAllowedForRole('industrial-health', 'auditor'), false);
     assert.equal(isNavAllowedForRole('smart-city', 'auditor'), false);
 
-    assert.equal(getDefaultRouteForRoleAndVertical('auditor', 'all'), 'privacy-security-center');
-    assert.equal(getDefaultRouteForRoleAndVertical('industry_operator', 'industrial'), 'industrial-health');
+    assert.equal(getDefaultRouteForRoleAndVertical('auditor', 'all'), 'amravati-command-center');
+    assert.equal(getDefaultRouteForRoleAndVertical('industry_operator', 'industrial'), 'amravati-command-center');
   });
 
   it('scopes tenant items and decision approval authority by node and role', () => {

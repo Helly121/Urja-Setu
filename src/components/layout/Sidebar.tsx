@@ -7,7 +7,7 @@ import {
 import type { NavItemId, NavSection } from '../../types';
 import type { UserRole } from '../../types/platform';
 import { NAV_ITEMS } from '../../constants/navigation';
-import { isNavAllowedForRole, ROLE_BADGE_LABELS } from '../../services/rbac';
+import { isNavAllowedForRole } from '../../services/rbac';
 import { UrjaSetuLogo } from '../common/UrjaSetuLogo';
 
 interface SidebarProps {
@@ -29,7 +29,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const sections: NavSection[] = [
     'CORE',
-    'OPERATIONS',
     'INTELLIGENCE',
     'MONITORING',
     'SYSTEM',
@@ -76,18 +75,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Return to UrjaSetu Landing Page"
           >
             <Home className="w-3.5 h-3.5 shrink-0 text-[#38BDF8]" />
-            {!isCollapsed && <span className="truncate">Landing Overview</span>}
+            {!isCollapsed && <span className="truncate">Landing</span>}
           </button>
         </div>
       )}
 
-        {!isCollapsed && (
-          <div className="px-2 pt-2">
-            <div className="px-2.5 py-1 rounded bg-[#0A192D] border border-[#17304F] text-[9px] font-mono text-[#B8FF65] tracking-wider truncate">
-              ROLE: {ROLE_BADGE_LABELS[role]}
-            </div>
-          </div>
-        )}
       {/* Categorized Navigation Links */}
       <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-4">
         {sections.map((section) => {

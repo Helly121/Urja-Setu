@@ -144,7 +144,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orbit-ring-anim {
+  .orbit-ring-anim,
+  .packet-flow {
     animation: none !important;
   }
+}
+
+@keyframes packet-dash {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+.packet-flow {
+  animation: packet-dash 1.2s linear infinite;
 }

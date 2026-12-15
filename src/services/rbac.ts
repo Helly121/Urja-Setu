@@ -79,6 +79,7 @@ export const ROLE_BADGE_LABELS: Record<UserRole, string> = {
 
 const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
   platform_admin: new Set<NavItemId>([
+    'amravati-command-center',
     'edge-fleet',
     'live-operations',
     'india-grid-explorer',
@@ -97,6 +98,7 @@ const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
     'settings',
   ]),
   utility_admin: new Set<NavItemId>([
+    'amravati-command-center',
     'edge-fleet',
     'live-operations',
     'india-grid-explorer',
@@ -112,6 +114,7 @@ const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
     'settings',
   ]),
   industry_operator: new Set<NavItemId>([
+    'amravati-command-center',
     'edge-fleet',
     'live-operations',
     'industrial-health',
@@ -121,6 +124,7 @@ const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
     'settings',
   ]),
   civic_authority: new Set<NavItemId>([
+    'amravati-command-center',
     'edge-fleet',
     'live-operations',
     'smart-city',
@@ -130,6 +134,7 @@ const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
     'settings',
   ]),
   auditor: new Set<NavItemId>([
+    'amravati-command-center',
     'privacy-security-center',
     'trust-model-health',
     'experiments',
@@ -146,12 +151,11 @@ export function getDefaultRouteForRoleAndVertical(
   role: UserRole,
   vertical: Vertical | 'all',
 ): NavItemId {
-  if (role === 'auditor') return 'privacy-security-center';
-  if (role === 'industry_operator') return 'industrial-health';
-  if (role === 'civic_authority') return 'smart-city';
+  if (role === 'auditor') return 'amravati-command-center';
+  if (role === 'industry_operator') return 'amravati-command-center';
+  if (role === 'civic_authority') return 'amravati-command-center';
   if (role === 'utility_admin') return 'india-grid-explorer';
-  if (vertical === 'industrial') return 'industrial-health';
-  if (vertical === 'civic') return 'smart-city';
+  if (vertical === 'industrial' || vertical === 'civic') return 'amravati-command-center';
   return 'india-grid-explorer';
 }
 

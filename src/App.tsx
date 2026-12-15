@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { LandingPage } from './components/landing/LandingPage';
-import { NAV_ITEMS, ROUTE_ALIASES } from './constants/navigation';
+import { resolveHashRoute, type AmravatiSection } from './constants/navigation';
 import { DEMO_ACCOUNTS, getDefaultRouteForRoleAndVertical } from './services/rbac';
 import type { NavItemId } from './types';
 import type { AuthSession } from './types/platform';
@@ -27,40 +27,29 @@ function loadInitialSession(): AuthSession {
   return DEFAULT_FALLBACK_SESSION;
 }
 
-function parseRoute(): { view: 'landing' | 'app'; activeItem: NavItemId } {
+function parseRoute(): { view: 'landing' | 'app'; activeItem: NavItemId; section?: AmravatiSection; redirectHash?: string } {
   if (typeof window === 'undefined') {
     return { view: 'landing', activeItem: 'india-grid-explorer' };
   }
-  const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
-  if (!rawHash || rawHash === 'landing') {
-    return { view: 'landing', activeItem: 'india-grid-explorer' };
-  }
-
-  const validNavIds = NAV_ITEMS.map((item) => item.id);
-  if (validNavIds.includes(rawHash as NavItemId)) {
-    return { view: 'app', activeItem: rawHash as NavItemId };
-  }
-
-  if (ROUTE_ALIASES[rawHash]) {
-    return { view: 'app', activeItem: ROUTE_ALIASES[rawHash] as NavItemId };
-  }
-
-  if (rawHash === 'dashboard') {
-    return { view: 'app', activeItem: 'india-grid-explorer' };
-  }
-
-  return { view: 'landing', activeItem: 'india-grid-explorer' };
+  return resolveHashRoute(window.location.hash);
 }
 
 export function App() {
   const [routeState, setRouteState] = useState(parseRoute);
   const [session, setSession] = useState<AuthSession>(loadInitialSession);
-  const { view, activeItem } = routeState;
+  const { view, activeItem, section } = routeState;
   const veilRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (routeState.redirectHash && window.location.hash !== routeState.redirectHash) {
+      window.location.hash = routeState.redirectHash;
+    }
+  }, [routeState.redirectHash]);
+
+  useEffect(() => {
     const handleHashChange = () => {
-      setRouteState(parseRoute());
+      const next = parseRoute();
+      setRouteState(next);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -139,6 +128,7 @@ export function App() {
       ) : (
         <AppShell
           activeItem={activeItem}
+          initialSection={section}
           onSelectItem={handleSelectItem}
           onReturnToLanding={handleReturnToLanding}
           session={session}

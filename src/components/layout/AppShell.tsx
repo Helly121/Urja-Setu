@@ -10,20 +10,15 @@ import { SectionPlaceholder } from '../placeholders/SectionPlaceholder';
 import { InvestigationsPage, DataSourcesPage, SettingsPage } from '../placeholders/ExtraPages';
 import { StateDeepDive } from '../analysis/StateDeepDive';
 import { MeterIntelligencePage } from '../meters/MeterIntelligencePage';
-import { EdgeFleetView } from '../platform/EdgeFleetView';
-import { LiveOperationsView } from '../platform/LiveOperationsView';
-import { IndustrialHealthView } from '../platform/IndustrialHealthView';
-import { SmartCityView } from '../platform/SmartCityView';
-import { DecisionsView } from '../platform/DecisionsView';
-import { PrivacySecurityCenterView } from '../platform/PrivacySecurityCenterView';
-import { ImpactKpisView } from '../platform/ImpactKpisView';
-import { NAV_ITEMS } from '../../constants/navigation';
+import { AmravatiCommandCenter } from '../../views/amravati/AmravatiCommandCenter';
+import { NAV_ITEMS, type AmravatiSection } from '../../constants/navigation';
 import { getDefaultRouteForRoleAndVertical, isNavAllowedForRole } from '../../services/rbac';
 import type { NavItemId } from '../../types';
 import type { AuthSession } from '../../types/platform';
 
 interface AppShellProps {
   activeItem: NavItemId;
+  initialSection?: AmravatiSection;
   onSelectItem: (id: NavItemId) => void;
   onReturnToLanding: () => void;
   selectedState?: string;
@@ -33,6 +28,7 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({
   activeItem,
+  initialSection,
   onSelectItem,
   onReturnToLanding,
   selectedState,
@@ -74,33 +70,28 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
 
     switch (activeItem) {
+      case 'amravati-command-center':
       case 'edge-fleet':
       case 'fleet':
-        return <EdgeFleetView session={session} onReplayDetected={onReplayDetected} />;
       case 'live-operations':
       case 'live':
-        return (
-          <LiveOperationsView
-            session={session}
-            onReplayDetected={onReplayDetected}
-            onNavigateToDecisions={() => onSelectItem('decisions')}
-          />
-        );
       case 'industrial-health':
       case 'industrial':
-        return <IndustrialHealthView session={session} onReplayDetected={onReplayDetected} />;
       case 'smart-city':
       case 'civic':
-        return <SmartCityView session={session} />;
       case 'decisions':
       case 'actions':
-        return <DecisionsView session={session} onReplayDetected={onReplayDetected} />;
       case 'privacy-security-center':
       case 'security-center':
-        return <PrivacySecurityCenterView session={session} onReplayDetected={onReplayDetected} />;
       case 'impact-kpis':
       case 'kpis':
-        return <ImpactKpisView session={session} onReplayDetected={onReplayDetected} />;
+        return (
+          <AmravatiCommandCenter
+            session={session}
+            initialSection={initialSection}
+            onReplayDetected={onReplayDetected}
+          />
+        );
 
       // Existing UrjaSetu pages preserved
       case 'india-grid-explorer':

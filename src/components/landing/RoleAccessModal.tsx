@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Factory, Zap, X, ArrowRight } from 'lucide-react';
+import { Lock, Zap, X, ArrowRight } from 'lucide-react';
 import { DEMO_ACCOUNTS, type DemoAccountPreset } from '../../services/rbac';
 import { loginToControlPlane } from '../../services/controlPlaneApi';
 import type { AuthSession, Vertical } from '../../types/platform';
@@ -12,7 +12,6 @@ interface RoleAccessModalProps {
 
 const VERTICAL_OPTIONS: Array<{ id: Vertical; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: 'energy', label: 'Energy Grid', icon: Zap },
-  { id: 'industrial', label: 'Industrial IIoT', icon: Factory },
 ];
 
 export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
@@ -81,7 +80,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
             <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
               1. Target Domain Vertical
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2">
               {VERTICAL_OPTIONS.map((v) => {
                 const Icon = v.icon;
                 const active = selectedVertical === v.id;

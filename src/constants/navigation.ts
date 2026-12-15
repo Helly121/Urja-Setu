@@ -1,81 +1,34 @@
 import {
   Globe,
-  Activity,
   Share2,
   FlaskConical,
   ShieldCheck,
   SearchCheck,
   Database,
   Sliders,
-  Server,
-  Radio,
-  Factory,
-  TrafficCone,
-  CheckSquare,
-  ShieldAlert,
-  Gauge,
+  MapPin,
 } from 'lucide-react';
-import type { NavItem } from '../types';
-import { formatEpsilon, formatRoundStatus } from '../data/projectFacts';
+import type { NavItem, NavItemId } from '../types';
 
+export type AmravatiSection = 'fleet' | 'decisions' | 'privacy' | 'kpis';
+
+// Clean simplified sidebar: Landing button in Sidebar + these 8 primary views (zero sidebar badges)
 export const NAV_ITEMS: NavItem[] = [
-  {
-    id: 'edge-fleet',
-    label: 'Edge Fleet',
-    shortLabel: 'Fleet',
-    section: 'CORE',
-    icon: Server,
-    badge: 'PI-4',
-    description: 'Autonomous edge nodes: CPU, RAM, latency, ONNX INT8 & network partition toggle',
-  },
-  {
-    id: 'live-operations',
-    label: 'Live Operations',
-    shortLabel: 'Live Ops',
-    section: 'CORE',
-    icon: Radio,
-    badge: 'WS',
-    description: 'WebSocket live derived telemetry & fault alert stream across permitted verticals',
-  },
   {
     id: 'india-grid-explorer',
     label: 'India Grid Explorer',
-    shortLabel: 'Energy Grid',
+    shortLabel: 'Explorer',
     section: 'CORE',
     icon: Globe,
     description: 'Interactive India power grid with state selection and regional intelligence',
   },
   {
-    id: 'industrial-health',
-    label: 'Industrial Health',
-    shortLabel: 'Industry',
-    section: 'OPERATIONS',
-    icon: Factory,
-    description: 'Amravati MIDC machine twins, vibration/temp trends, RUL gauge & work orders',
-  },
-  {
-    id: 'smart-city',
-    label: 'Smart City',
-    shortLabel: 'Civic',
-    section: 'OPERATIONS',
-    icon: TrafficCone,
-    description: 'Amravati junction map, Webster signal plans, streetlights & water scheduling',
-  },
-  {
-    id: 'decisions',
-    label: 'Decisions & Actuators',
-    shortLabel: 'Decisions',
-    section: 'OPERATIONS',
-    icon: CheckSquare,
-    description: 'Proposed/approved/executed actions with feature explanations and approval flow',
-  },
-  {
-    id: 'anomaly-intelligence',
-    label: 'Anomaly Intelligence',
-    shortLabel: 'Anomalies',
-    section: 'INTELLIGENCE',
-    icon: Activity,
-    description: 'Consumption patterns, severity analysis, and investigation workflow',
+    id: 'amravati-command-center',
+    label: 'Amravati Command Center',
+    shortLabel: 'Amravati Hub',
+    section: 'CORE',
+    icon: MapPin,
+    description: 'Unified Amravati district Edge AI, FL cycle, Fleet, Decisions, Privacy & KPIs',
   },
   {
     id: 'federated-learning',
@@ -83,8 +36,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: 'FL Lab',
     section: 'INTELLIGENCE',
     icon: Share2,
-    badge: formatRoundStatus(),
-    description: 'Live Flower gRPC training or 20-round replay across Energy, Industry & Civic',
+    description: 'Participating clients, training rounds, and aggregation status',
   },
   {
     id: 'experiments',
@@ -92,32 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Experiments',
     section: 'INTELLIGENCE',
     icon: FlaskConical,
-    description: 'Multi-vertical benchmarks, metrics, and paradigm comparisons',
-  },
-  {
-    id: 'state-analysis',
-    label: 'State Deep-Dive',
-    shortLabel: 'State Analysis',
-    section: 'INTELLIGENCE',
-    icon: Activity,
-    description: 'City-level analysis with anomaly scores and regional insights',
-  },
-  {
-    id: 'privacy-security-center',
-    label: 'Privacy & Security Center',
-    shortLabel: 'Security',
-    section: 'MONITORING',
-    icon: ShieldAlert,
-    badge: 'X25519',
-    description: 'Per-vertical epsilon ledger, SecAgg visualizer, Ed25519 audit verifier & attack results',
-  },
-  {
-    id: 'impact-kpis',
-    label: 'Impact KPIs',
-    shortLabel: 'KPIs',
-    section: 'MONITORING',
-    icon: Gauge,
-    description: 'Downtime avoided, delay reduction, energy saved & raw bytes kept off-wire',
+    description: 'Model configurations, metrics, and performance comparisons',
   },
   {
     id: 'trust-model-health',
@@ -125,7 +52,6 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Trust',
     section: 'MONITORING',
     icon: ShieldCheck,
-    badge: formatEpsilon().replace(' ', ''),
     description: 'Privacy configuration, drift detection, and model health monitoring',
   },
   {
@@ -154,23 +80,86 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+// Old routes + merged phase routes redirect into #/amravati-command-center with section anchors
 export const ROUTE_ALIASES: Record<string, string> = {
   overview: 'india-grid-explorer',
   'grid-regions': 'india-grid-explorer',
-  'meter-intelligence': 'anomaly-intelligence',
   'fl-lab': 'federated-learning',
-  'privacy-security': 'privacy-security-center',
-  'security-center': 'privacy-security-center',
-  security: 'privacy-security-center',
   'drift-health': 'trust-model-health',
   reports: 'investigations',
-  fleet: 'edge-fleet',
-  live: 'live-operations',
-  'live-ops': 'live-operations',
-  industrial: 'industrial-health',
-  'predictive-maintenance': 'industrial-health',
-  civic: 'smart-city',
-  amravati: 'smart-city',
-  actions: 'decisions',
-  kpis: 'impact-kpis',
+  'edge-fleet': 'amravati-command-center?section=fleet',
+  fleet: 'amravati-command-center?section=fleet',
+  'live-operations': 'amravati-command-center?section=fleet',
+  live: 'amravati-command-center?section=fleet',
+  'live-ops': 'amravati-command-center?section=fleet',
+  'industrial-health': 'amravati-command-center?section=fleet',
+  industrial: 'amravati-command-center?section=fleet',
+  'predictive-maintenance': 'amravati-command-center?section=fleet',
+  'smart-city': 'amravati-command-center?section=kpis',
+  civic: 'amravati-command-center?section=kpis',
+  amravati: 'amravati-command-center?section=fleet',
+  decisions: 'amravati-command-center?section=decisions',
+  actions: 'amravati-command-center?section=decisions',
+  'privacy-security-center': 'amravati-command-center?section=privacy',
+  'security-center': 'amravati-command-center?section=privacy',
+  security: 'amravati-command-center?section=privacy',
+  'privacy-security': 'amravati-command-center?section=privacy',
+  'impact-kpis': 'amravati-command-center?section=kpis',
+  kpis: 'amravati-command-center?section=kpis',
 };
+
+const VALID_DIRECT_ITEMS: ReadonlySet<string> = new Set([
+  ...NAV_ITEMS.map((item) => item.id),
+  'anomaly-intelligence',
+  'meter-intelligence',
+  'state-analysis',
+]);
+
+export interface ParsedRouteResult {
+  view: 'landing' | 'app';
+  activeItem: NavItemId;
+  section?: AmravatiSection;
+  redirectHash?: string;
+}
+
+export function resolveHashRoute(rawHashInput: string): ParsedRouteResult {
+  const cleaned = rawHashInput.replace(/^#\/?/, '').trim();
+  if (!cleaned || cleaned === 'landing') {
+    return { view: 'landing', activeItem: 'india-grid-explorer' };
+  }
+
+  const [pathPart, queryPart = ''] = cleaned.split('?');
+  const params = new URLSearchParams(queryPart);
+  const rawSection = params.get('section');
+  const querySection: AmravatiSection | undefined =
+    rawSection === 'fleet' || rawSection === 'decisions' || rawSection === 'privacy' || rawSection === 'kpis'
+      ? rawSection
+      : undefined;
+
+  if (ROUTE_ALIASES[pathPart]) {
+    const aliasTarget = ROUTE_ALIASES[pathPart];
+    const [targetItem, targetQuery = ''] = aliasTarget.split('?');
+    const targetParams = new URLSearchParams(targetQuery);
+    const aliasSection = targetParams.get('section') as AmravatiSection | null;
+    return {
+      view: 'app',
+      activeItem: targetItem as NavItemId,
+      section: querySection ?? aliasSection ?? undefined,
+      redirectHash: `#/${aliasTarget}`,
+    };
+  }
+
+  if (pathPart === 'dashboard') {
+    return { view: 'app', activeItem: 'india-grid-explorer' };
+  }
+
+  if (VALID_DIRECT_ITEMS.has(pathPart)) {
+    return {
+      view: 'app',
+      activeItem: pathPart as NavItemId,
+      section: querySection,
+    };
+  }
+
+  return { view: 'landing', activeItem: 'india-grid-explorer' };
+}
