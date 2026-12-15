@@ -378,9 +378,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
               </div>
             </div>
 
-            {/* ── Right: Cinematic Earth Globe ──────────────────────────── */}
+            {/* ── Right: 3D India Edge Grid ──────────────────────────── */}
             <div className="lg:col-span-7 relative h-[440px] sm:h-[540px] lg:h-[640px] w-full flex items-center justify-center">
-              {/* Ambient glow behind Earth */}
+              {/* Ambient glow behind India */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div
                   className="w-[320px] sm:w-[460px] h-[320px] sm:h-[460px] rounded-full blur-3xl transition-all duration-700"
@@ -396,7 +396,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
                 <Suspense
                   fallback={
                     <div className="w-full h-full flex items-center justify-center text-xs font-mono text-slate-500">
-                      Initializing 3D Edge Fabric Globe...
+                      Initializing 3D India Edge Grid...
                     </div>
                   }
                 >

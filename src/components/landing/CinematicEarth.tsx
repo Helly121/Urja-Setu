@@ -1,14 +1,11 @@
 /**
- * CinematicEarth — genuine Three.js spherical Earth globe for the UrjaSetu landing page.
+ * CinematicEarth — 2.5D interactive Three.js India energy & edge-AI mesh for the landing page.
  *
  * Implements:
- *  - Full spherical Earth viewed from deep space with correct geographic mapping
- *  - Atmospheric Rayleigh blue rim & specular lighting
- *  - High-res Earth texture with multi-layer fallback (local bundled -> CDN -> procedural canvas)
- *  - Recognizable and prominently positioned India (centered on +Z axis)
- *  - Restrained cyan grid-intelligence nodes and transmission corridors
- *  - True 3D camera approach toward India on "Enter the Grid" CTA, naturally growing beyond viewport
- *  - Seamless crossfade into the national dashboard once ready
+ *  - Clean India-only map silhouette with state boundaries (no global sphere/earth backdrop)
+ *  - Restrained cyan grid-intelligence nodes and elevated transmission corridors
+ *  - Responsive auto-framing and gentle interactive orbit
+ *  - Smooth zoom-in transition into India on "Explore Fabric" / dashboard launch
  */
 
 import {
@@ -21,46 +18,27 @@ import {
 } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import * as topojson from 'topojson-client';
-import {
-  EARTH_RADIUS,
-  latLngToSphere,
-  createCorridorCurve,
-} from '../../utils/geoProjection';
+import { latLngToPlanar } from '../../utils/geoProjection';
 import { REGIONAL_GRID_NODES, TRANSMISSION_CORRIDORS } from '../../constants/gridData';
 import { preloadGeoData } from '../../utils/geoCache';
 import { RotateCcw } from 'lucide-react';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const CAM_INITIAL_Z = 340;   // subtends ~34° in 50° FOV (~68% canvas height) — full globe with elegant margins
-const CAM_APPROACH_Z = 122;  // close approach above India (r=100 -> only 22 units above surface)
+const PLANAR_SCALE = 2.4;
 const CAM_FOV = 50;
+const CAM_APPROACH_Z = 28;
+const INDIA_HALF_WIDTH = 36;
+const INDIA_HALF_HEIGHT = 39;
 
-// Equirectangular Earth textures:
-// 1. Local pre-bundled NASA Blue Marble derivative (instant, works offline)
-// 2. High-speed jsDelivr CDN
-// 3. Unpkg CDN
-// 4. Raw GitHub fallback
-const TEXTURE_URLS = [
-  '/textures/earth-blue-marble.jpg',
-  'https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg',
-  'https://unpkg.com/three-globe@2.31.1/example/img/earth-blue-marble.jpg',
-  'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_atmos_2048.jpg',
-];
-
-// Texture alignment: rotate the sphere mesh in YXZ order so that
-// the equirectangular pixel at India (82.5°E, 22°N) faces +Z.
-// Y = −90° (base UV correction) + −82.5° (India centering) = −172.5°
-// X = +22° (India latitude centering)
-const SPHERE_ROT_Y = -172.5 * (Math.PI / 180);  // −3.011 rad
-const SPHERE_ROT_X =   22.0 * (Math.PI / 180);  //  0.384 rad
+type Coordinate2D = [number, number];
+type PolygonRings = Coordinate2D[][];
 
 interface GeoData {
   type: string;
   features: Array<{
     type: string;
     properties: Record<string, string | undefined>;
-    geometry: { type: string; coordinates: unknown };
+    geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown };
   }>;
 }
 
@@ -72,7 +50,7 @@ interface Props {
   onEnterComplete?: () => void;
 }
 
-// ─── Easing helpers ───────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
@@ -81,52 +59,24 @@ function easeInCubic(t: number): number {
   return t * t * t;
 }
 
-// ─── Procedural fallback texture (Canvas-based) ───────────────────────────────
-function buildFallbackTexture(): THREE.CanvasTexture {
-  const w = 1024, h = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
+function computeFitCameraZ(width: number, height: number): number {
+  const aspect = Math.max(0.5, width / Math.max(1, height));
+  const halfTan = Math.tan(((CAM_FOV * Math.PI) / 180) / 2);
+  const distH = INDIA_HALF_HEIGHT / 0.80 / halfTan;
+  const distW = INDIA_HALF_WIDTH / 0.80 / (halfTan * aspect);
+  return Math.max(distH, distW);
+}
 
-  // Deep oceanic gradient
-  const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
-  oceanGrad.addColorStop(0, '#04101e');
-  oceanGrad.addColorStop(0.5, '#07182b');
-  oceanGrad.addColorStop(1, '#04101e');
-  ctx.fillStyle = oceanGrad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Muted landmass silhouettes
-  ctx.fillStyle = '#0b261b';
-  // Eurasia
-  ctx.beginPath();
-  ctx.ellipse(620, 150, 240, 100, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Africa
-  ctx.beginPath();
-  ctx.ellipse(540, 290, 75, 110, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Americas
-  ctx.beginPath();
-  ctx.ellipse(220, 170, 90, 110, 0, 0, Math.PI * 2);
-  ctx.ellipse(280, 360, 65, 110, 0.2, 0, Math.PI * 2);
-  ctx.fill();
-  // Australia
-  ctx.beginPath();
-  ctx.ellipse(820, 350, 70, 50, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Subtle atmospheric edge bands
-  const atm = ctx.createLinearGradient(0, 0, 0, h);
-  atm.addColorStop(0, 'rgba(56,189,248,0.12)');
-  atm.addColorStop(0.3, 'rgba(0,0,0,0)');
-  atm.addColorStop(0.7, 'rgba(0,0,0,0)');
-  atm.addColorStop(1, 'rgba(56,189,248,0.12)');
-  ctx.fillStyle = atm;
-  ctx.fillRect(0, 0, w, h);
-
-  return new THREE.CanvasTexture(canvas);
+function createPlanarCorridorCurve(
+  start: THREE.Vector3,
+  end: THREE.Vector3,
+  elevation: number = 3.5,
+): THREE.QuadraticBezierCurve3 {
+  const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+  const dist = start.distanceTo(end);
+  const actualElevation = elevation * Math.min(Math.max(dist / 20, 0.45), 1.8);
+  mid.z += actualElevation;
+  return new THREE.QuadraticBezierCurve3(start, mid, end);
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -139,7 +89,7 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
     const controlsRef = useRef<OrbitControls | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-    const globeGroupRef = useRef<THREE.Group | null>(null);
+    const indiaGroupRef = useRef<THREE.Group | null>(null);
 
     const [webGLError, setWebGLError] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -155,7 +105,8 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
       duration: number;
       startCamPos: THREE.Vector3;
       targetCamPos: THREE.Vector3;
-      startGlobeRotY: number;
+      startRotX: number;
+      startRotY: number;
       onComplete: () => void;
     } | null>(null);
 
@@ -164,7 +115,6 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
         ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
         : false;
 
-    // Write iris overlay opacity directly to DOM for 60fps performance
     const setOverlayDOM = useCallback((opacity: number) => {
       const el = overlayRef.current;
       if (!el) return;
@@ -172,15 +122,14 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
       el.style.display = opacity > 0.001 ? 'block' : 'none';
     }, []);
 
-    // Public handle for LandingPage to trigger cinematic approach
     useImperativeHandle(ref, () => ({
       enterGrid(onComplete: () => void) {
         if (approachRef.current?.active) return;
         const camera = cameraRef.current;
         const controls = controlsRef.current;
-        const globeGroup = globeGroupRef.current;
+        const indiaGroup = indiaGroupRef.current;
 
-        if (!camera || !controls || !globeGroup) {
+        if (!camera || !controls || !indiaGroup) {
           onComplete();
           return;
         }
@@ -195,10 +144,11 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
         approachRef.current = {
           active: true,
           startTime: performance.now(),
-          duration: 2500,
+          duration: 1600,
           startCamPos: camera.position.clone(),
           targetCamPos: new THREE.Vector3(0, 0, CAM_APPROACH_Z),
-          startGlobeRotY: globeGroup.rotation.y,
+          startRotX: indiaGroup.rotation.x,
+          startRotY: indiaGroup.rotation.y,
           onComplete,
         };
       },
@@ -207,12 +157,14 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
     const handleResetToIndia = useCallback(() => {
       const cam = cameraRef.current;
       const ctrl = controlsRef.current;
-      const globeGroup = globeGroupRef.current;
-      if (!cam || !ctrl || !globeGroup) return;
+      const indiaGroup = indiaGroupRef.current;
+      const container = containerRef.current;
+      if (!cam || !ctrl || !indiaGroup || !container) return;
 
-      cam.position.set(0, 0, CAM_INITIAL_Z);
+      const fitZ = computeFitCameraZ(container.clientWidth || 800, container.clientHeight || 600);
+      cam.position.set(0, 0, fitZ);
       cam.up.set(0, 1, 0);
-      globeGroup.rotation.set(0, 0, 0);
+      indiaGroup.rotation.set(0, 0, 0);
       ctrl.target.set(0, 0, 0);
       ctrl.enabled = true;
       ctrl.update();
@@ -220,7 +172,7 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
       setOverlayDOM(0);
     }, [setOverlayDOM]);
 
-    // ── Main Three.js setup ──────────────────────────────────────────────────
+    // ── Main Three.js setup (India-only mesh) ────────────────────────────────
     useEffect(() => {
       const container = containerRef.current;
       const canvas = canvasRef.current;
@@ -228,8 +180,8 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
 
       const width = container.clientWidth || 800;
       const height = container.clientHeight || 600;
+      const initialZ = computeFitCameraZ(width, height);
 
-      // ── Renderer ────────────────────────────────────────────────────────
       let renderer: THREE.WebGLRenderer;
       try {
         renderer = new THREE.WebGLRenderer({
@@ -240,7 +192,6 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
         });
       } catch (e) {
         console.error('WebGL init failed:', e);
-        // Defer state update out of synchronous effect execution
         setTimeout(() => {
           setWebGLError(true);
           setLoading(false);
@@ -254,157 +205,53 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
       renderer.toneMappingExposure = 1.25;
       rendererRef.current = renderer;
 
-      // ── Scene ────────────────────────────────────────────────────────────
       const scene = new THREE.Scene();
 
-      // ── Camera ───────────────────────────────────────────────────────────
-      const camera = new THREE.PerspectiveCamera(CAM_FOV, width / height, 0.1, 2000);
+      const camera = new THREE.PerspectiveCamera(CAM_FOV, width / height, 0.1, 1000);
       cameraRef.current = camera;
-      camera.position.set(0, 0, CAM_INITIAL_Z);
+      camera.position.set(0, 0, initialZ);
       camera.up.set(0, 1, 0);
 
-      // ── Orbit Controls ───────────────────────────────────────────────────
       const controls = new OrbitControls(camera, canvas);
       controls.enableDamping = true;
       controls.dampingFactor = 0.05;
       controls.rotateSpeed = 0.45;
       controls.zoomSpeed = 0.6;
       controls.enablePan = false;
-      controls.minDistance = 160;
-      controls.maxDistance = 600;
-      controls.minPolarAngle = Math.PI * 0.12;
-      controls.maxPolarAngle = Math.PI * 0.88;
+      controls.minDistance = 42;
+      controls.maxDistance = 240;
+      controls.minPolarAngle = Math.PI * 0.25;
+      controls.maxPolarAngle = Math.PI * 0.75;
+      controls.minAzimuthAngle = -Math.PI * 0.35;
+      controls.maxAzimuthAngle = Math.PI * 0.35;
       controls.target.set(0, 0, 0);
       controlsRef.current = controls;
 
-      // ── Lighting ────────────────────────────────────────────────────────
-      // Deep space ambient fill
-      scene.add(new THREE.AmbientLight(0x0a162b, 2.2));
+      let userInteracting = false;
+      const onControlStart = () => {
+        userInteracting = true;
+      };
+      const onControlEnd = () => {
+        userInteracting = false;
+      };
+      controls.addEventListener('start', onControlStart);
+      controls.addEventListener('end', onControlEnd);
 
-      // Primary sun — directional warm keylight
-      const sun = new THREE.DirectionalLight(0xfff7ee, 3.8);
-      sun.position.set(-90, 100, 130);
-      scene.add(sun);
-
-      // Cyan atmospheric rim light (eastern side)
-      const rim = new THREE.DirectionalLight(0x38bdf8, 2.2);
-      rim.position.set(110, -30, 70);
-      scene.add(rim);
-
-      // Subtle southern hemisphere fill
-      const fill = new THREE.DirectionalLight(0x13305c, 1.2);
-      fill.position.set(0, -110, -90);
-      scene.add(fill);
-
-      // Approach pulse light
-      const approachLight = new THREE.PointLight(0x38bdf8, 0, 120);
-      approachLight.position.set(0, 0, EARTH_RADIUS + 12);
+      // Lighting
+      scene.add(new THREE.AmbientLight(0x0f2544, 2.2));
+      const keyLight = new THREE.DirectionalLight(0xe0f2fe, 2.8);
+      keyLight.position.set(-40, 60, 120);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
+      rimLight.position.set(60, -30, 80);
+      scene.add(rimLight);
+      const approachLight = new THREE.PointLight(0x38bdf8, 0, 140);
+      approachLight.position.set(0, 0, 35);
       scene.add(approachLight);
 
-      // ── Starfield ────────────────────────────────────────────────────────
-      const starGeom = new THREE.BufferGeometry();
-      const starCount = 900;
-      const starPos = new Float32Array(starCount * 3);
-      for (let i = 0; i < starCount * 3; i += 3) {
-        const r = 450 + Math.random() * 450;
-        const t = Math.random() * Math.PI * 2;
-        const p = Math.acos(2 * Math.random() - 1);
-        starPos[i]     = r * Math.sin(p) * Math.cos(t);
-        starPos[i + 1] = r * Math.sin(p) * Math.sin(t);
-        starPos[i + 2] = r * Math.cos(p);
-      }
-      starGeom.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-      scene.add(
-        new THREE.Points(
-          starGeom,
-          new THREE.PointsMaterial({
-            color: 0xcfd9e8,
-            size: 1.0,
-            transparent: true,
-            opacity: 0.65,
-          })
-        )
-      );
-
-      // ── Globe group ──────────────────────────────────────────────────────
-      const globeGroup = new THREE.Group();
-      globeGroupRef.current = globeGroup;
-      scene.add(globeGroup);
-
-      // ── Earth surface sphere with texture ────────────────────────────────
-      const earthGeom = new THREE.SphereGeometry(EARTH_RADIUS, 72, 56);
-      const earthMesh = new THREE.Mesh(
-        earthGeom,
-        new THREE.MeshPhongMaterial({
-          color: 0x1f4e79, // base ocean color while texture paints
-          shininess: 12,
-          specular: new THREE.Color(0x16335a),
-        })
-      );
-      earthMesh.setRotationFromEuler(
-        new THREE.Euler(SPHERE_ROT_X, SPHERE_ROT_Y, 0, 'YXZ')
-      );
-      globeGroup.add(earthMesh);
-
-      // Load texture with failover cascade
-      const loader = new THREE.TextureLoader();
-      let textureLoadIdx = 0;
-      const tryNextTexture = () => {
-        if (textureLoadIdx >= TEXTURE_URLS.length) {
-          const fallback = buildFallbackTexture();
-          (earthMesh.material as THREE.MeshPhongMaterial).map = fallback;
-          (earthMesh.material as THREE.MeshPhongMaterial).color.setHex(0xffffff);
-          (earthMesh.material as THREE.MeshPhongMaterial).needsUpdate = true;
-          setLoading(false);
-          return;
-        }
-        const url = TEXTURE_URLS[textureLoadIdx++];
-        loader.load(
-          url,
-          (tex) => {
-            tex.colorSpace = THREE.SRGBColorSpace;
-            const mat = earthMesh.material as THREE.MeshPhongMaterial;
-            mat.map = tex;
-            mat.color.setHex(0xffffff);
-            mat.needsUpdate = true;
-            setLoading(false);
-          },
-          undefined,
-          () => tryNextTexture()
-        );
-      };
-      tryNextTexture();
-
-      // ── Atmospheric halo ─────────────────────────────────────────────────
-      // Inner cyan Rayleigh atmosphere
-      const innerAtmo = new THREE.Mesh(
-        new THREE.SphereGeometry(EARTH_RADIUS + 2.5, 64, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
-          transparent: true,
-          opacity: 0.08,
-          side: THREE.BackSide,
-          depthWrite: false,
-        })
-      );
-      globeGroup.add(innerAtmo);
-
-      // Outer auroral glow
-      const outerAtmo = new THREE.Mesh(
-        new THREE.SphereGeometry(EARTH_RADIUS + 6.5, 48, 36),
-        new THREE.MeshBasicMaterial({
-          color: 0x0284c7,
-          transparent: true,
-          opacity: 0.035,
-          side: THREE.BackSide,
-          depthWrite: false,
-        })
-      );
-      globeGroup.add(outerAtmo);
-
-      // ── Geographic overlay layer ─────────────────────────────────────────
-      const overlayGroup = new THREE.Group();
-      globeGroup.add(overlayGroup);
+      const indiaGroup = new THREE.Group();
+      indiaGroupRef.current = indiaGroup;
+      scene.add(indiaGroup);
 
       const pulsingRings: THREE.Mesh[] = [];
       const flowParticles: Array<{
@@ -414,65 +261,110 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
         offset: number;
       }> = [];
 
-      // Preload shared geo data and draw overlays
+      // Load only India state geometries (no globe/world geometry)
       preloadGeoData()
-        .then(([indiaData, worldData]) => {
-          // World coastlines — subtle oceanic boundary lines
-          if (worldData?.objects?.land) {
-            const land = topojson.feature(worldData, worldData.objects.land) as unknown as {
-              features: Array<{ geometry: { type: string; coordinates: unknown } }>;
-            };
-            land.features?.forEach((f) => {
-              const geom = f.geometry;
-              type LngLat = [number, number];
-              const coordsList =
-                geom.type === 'Polygon'
-                  ? [geom.coordinates as LngLat[][]]
-                  : (geom.coordinates as LngLat[][][]);
-              coordsList.forEach((poly) => {
-                const ring = poly[0];
-                if (!ring || ring.length < 3) return;
-                const pts = ring.map((pt: LngLat) =>
-                  latLngToSphere(pt[0], pt[1], EARTH_RADIUS, 0.3)
-                );
-                globeGroup.add(
-                  new THREE.Line(
-                    new THREE.BufferGeometry().setFromPoints(pts),
-                    new THREE.LineBasicMaterial({
-                      color: 0x1d3d63,
-                      transparent: true,
-                      opacity: 0.35,
-                    })
-                  )
-                );
-              });
-            });
-          }
+        .then(([indiaData]) => {
+          const fillMaterial = new THREE.MeshPhongMaterial({
+            color: 0x0b223d,
+            emissive: 0x061529,
+            emissiveIntensity: 0.7,
+            shininess: 18,
+            transparent: true,
+            opacity: 0.85,
+            side: THREE.DoubleSide,
+          });
+          const borderMaterial = new THREE.LineBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.82,
+          });
 
-          // India state borders — crisp electric cyan overlay
           if ((indiaData as GeoData)?.features) {
             (indiaData as GeoData).features.forEach((feat) => {
               const geom = feat.geometry;
-              type LngLat = [number, number];
-              const polys =
+              const polys: PolygonRings[] =
                 geom.type === 'Polygon'
-                  ? [geom.coordinates as LngLat[][]]
-                  : (geom.coordinates as LngLat[][][]);
+                  ? [geom.coordinates as unknown as PolygonRings]
+                  : (geom.coordinates as unknown as PolygonRings[]);
+
               polys.forEach((poly) => {
-                const outer = poly[0];
-                if (!outer || outer.length < 3) return;
-                const pts = outer.map((pt: LngLat) =>
-                  latLngToSphere(pt[0], pt[1], EARTH_RADIUS, 1.2)
+                if (!poly[0] || poly[0].length < 4) return;
+
+                const outerRing: Coordinate2D[] = [...poly[0]];
+                if (outerRing.length > 1) {
+                  const first = outerRing[0];
+                  const last = outerRing[outerRing.length - 1];
+                  if (first[0] === last[0] && first[1] === last[1]) {
+                    outerRing.pop();
+                  }
+                }
+                if (outerRing.length < 3) return;
+
+                // Clean holes
+                const cleanedHoles: Coordinate2D[][] = [];
+                poly.slice(1).forEach((h) => {
+                  const hClean = [...h];
+                  if (hClean.length > 1) {
+                    const first = hClean[0];
+                    const last = hClean[hClean.length - 1];
+                    if (first[0] === last[0] && first[1] === last[1]) {
+                      hClean.pop();
+                    }
+                  }
+                  if (hClean.length >= 3) cleanedHoles.push(hClean);
+                });
+
+                let contour2D = outerRing.map((pt) => new THREE.Vector2(pt[0], pt[1]));
+                if (THREE.ShapeUtils.isClockWise(contour2D)) {
+                  outerRing.reverse();
+                  contour2D = outerRing.map((pt) => new THREE.Vector2(pt[0], pt[1]));
+                }
+
+                const holes2D: THREE.Vector2[][] = [];
+                const processedHoles: Coordinate2D[][] = [];
+                cleanedHoles.forEach((h) => {
+                  let hCoords = [...h];
+                  let h2d = hCoords.map((pt) => new THREE.Vector2(pt[0], pt[1]));
+                  if (!THREE.ShapeUtils.isClockWise(h2d)) {
+                    hCoords.reverse();
+                    h2d = hCoords.map((pt) => new THREE.Vector2(pt[0], pt[1]));
+                  }
+                  holes2D.push(h2d);
+                  processedHoles.push(hCoords);
+                });
+
+                const triangleIndices = THREE.ShapeUtils.triangulateShape(contour2D, holes2D);
+                const allVertexPoints: Coordinate2D[] = [...outerRing];
+                processedHoles.forEach((h) => allVertexPoints.push(...h));
+
+                const positions: number[] = [];
+                allVertexPoints.forEach(([lng, lat]) => {
+                  const p = latLngToPlanar(lng, lat, PLANAR_SCALE, 0);
+                  positions.push(p.x, p.y, p.z);
+                });
+
+                const indices: number[] = [];
+                triangleIndices.forEach((tri) => {
+                  indices.push(tri[0], tri[1], tri[2]);
+                });
+
+                if (indices.length > 0) {
+                  const fillGeom = new THREE.BufferGeometry();
+                  fillGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                  fillGeom.setIndex(indices);
+                  fillGeom.computeVertexNormals();
+                  indiaGroup.add(new THREE.Mesh(fillGeom, fillMaterial));
+                }
+
+                // Crisp cyan state boundary line
+                const closedPts = [...outerRing, outerRing[0]].map(([lng, lat]) =>
+                  latLngToPlanar(lng, lat, PLANAR_SCALE, 0.18),
                 );
-                overlayGroup.add(
+                indiaGroup.add(
                   new THREE.Line(
-                    new THREE.BufferGeometry().setFromPoints(pts),
-                    new THREE.LineBasicMaterial({
-                      color: 0x38bdf8,
-                      transparent: true,
-                      opacity: 0.75,
-                    })
-                  )
+                    new THREE.BufferGeometry().setFromPoints(closedPts),
+                    borderMaterial,
+                  ),
                 );
               });
             });
@@ -480,41 +372,35 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
 
           // Regional grid intelligence nodes
           REGIONAL_GRID_NODES.forEach((node) => {
-            const pos = latLngToSphere(node.lng, node.lat, EARTH_RADIUS, 1.9);
+            const pos = latLngToPlanar(node.lng, node.lat, PLANAR_SCALE, 0.55);
             const nodeObj = new THREE.Group();
             nodeObj.position.copy(pos);
-            nodeObj.quaternion.setFromUnitVectors(
-              new THREE.Vector3(0, 0, 1),
-              pos.clone().normalize()
-            );
 
-            // Beacon octahedron
             const beacon = new THREE.Mesh(
-              new THREE.OctahedronGeometry(0.24),
+              new THREE.OctahedronGeometry(0.95),
               new THREE.MeshStandardMaterial({
                 color: 0x38bdf8,
                 emissive: 0x38bdf8,
-                emissiveIntensity: 0.95,
-                metalness: 0.85,
-              })
+                emissiveIntensity: 1.0,
+                metalness: 0.75,
+              }),
             );
-            beacon.position.z = 0.2;
+            beacon.position.z = 0.55;
             nodeObj.add(beacon);
 
-            // Pulsing ring
             const ring = new THREE.Mesh(
-              new THREE.RingGeometry(0.3, 0.46, 24),
+              new THREE.RingGeometry(1.15, 1.65, 28),
               new THREE.MeshBasicMaterial({
                 color: 0xb8ff65,
                 transparent: true,
                 opacity: 0.65,
                 side: THREE.DoubleSide,
-              })
+              }),
             );
-            ring.position.z = 0.08;
+            ring.position.z = 0.25;
             nodeObj.add(ring);
             pulsingRings.push(ring);
-            overlayGroup.add(nodeObj);
+            indiaGroup.add(nodeObj);
           });
 
           // Inter-regional transmission corridors
@@ -523,30 +409,33 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
             const from = nodeMap.get(corr.fromNodeId);
             const to = nodeMap.get(corr.toNodeId);
             if (!from || !to) return;
-            const p1 = latLngToSphere(from.lng, from.lat, EARTH_RADIUS, 2.1);
-            const p2 = latLngToSphere(to.lng, to.lat, EARTH_RADIUS, 2.1);
-            const curve = createCorridorCurve(p1, p2, 2.6);
-            overlayGroup.add(
+
+            const p1 = latLngToPlanar(from.lng, from.lat, PLANAR_SCALE, 0.75);
+            const p2 = latLngToPlanar(to.lng, to.lat, PLANAR_SCALE, 0.75);
+            const curve = createPlanarCorridorCurve(p1, p2, 3.6);
+
+            indiaGroup.add(
               new THREE.Line(
                 new THREE.BufferGeometry().setFromPoints(curve.getPoints(32)),
                 new THREE.LineBasicMaterial({
                   color: corr.voltageKV === 800 ? 0xb8ff65 : 0x38bdf8,
                   transparent: true,
-                  opacity: 0.5,
-                })
-              )
+                  opacity: 0.55,
+                }),
+              ),
             );
+
             const particle = new THREE.Mesh(
-              new THREE.SphereGeometry(0.14, 6, 6),
+              new THREE.SphereGeometry(0.42, 8, 8),
               new THREE.MeshBasicMaterial({
                 color: corr.voltageKV === 800 ? 0xb8ff65 : 0x38bdf8,
-              })
+              }),
             );
-            overlayGroup.add(particle);
+            indiaGroup.add(particle);
             flowParticles.push({
               curve,
               mesh: particle,
-              speed: 0.2 + (idx % 3) * 0.05,
+              speed: 0.22 + (idx % 3) * 0.05,
               offset: (idx * 0.22) % 1,
             });
           });
@@ -555,7 +444,6 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
         })
         .catch(() => setLoading(false));
 
-      // ── Resize Observer ──────────────────────────────────────────────────
       const resizeObs = new ResizeObserver((entries) => {
         for (const e of entries) {
           const { width: w, height: h } = e.contentRect;
@@ -568,34 +456,27 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
       });
       resizeObs.observe(container);
 
-      // ── Animation Loop ───────────────────────────────────────────────────
       const startTime = performance.now();
       const animate = () => {
         animFrameIdRef.current = requestAnimationFrame(animate);
         const now = performance.now();
         const elapsed = (now - startTime) / 1000;
 
-        // Camera approach execution
         const approach = approachRef.current;
         if (approach?.active) {
           const progress = Math.min((now - approach.startTime) / approach.duration, 1);
           const t = easeInOutCubic(progress);
 
-          // Interpolate camera position directly toward India
           camera.position.lerpVectors(approach.startCamPos, approach.targetCamPos, t);
           controls.target.set(0, 0, 0);
+          indiaGroup.rotation.x = approach.startRotX * (1 - t);
+          indiaGroup.rotation.y = approach.startRotY * (1 - t);
 
-          // Smoothly align globe rotation to 0 so India is perfectly centered
-          globeGroup.rotation.y = approach.startGlobeRotY * (1 - t);
-
-          // Restrained atmospheric cyan pulses
           const pulseIntensity = Math.sin(progress * Math.PI);
-          approachLight.intensity = pulseIntensity * 3.8;
-          innerAtmo.material.opacity = 0.08 + pulseIntensity * 0.08;
+          approachLight.intensity = pulseIntensity * 3.2;
 
-          // Iris veil overlay during last 32% of approach
-          if (progress >= 0.68) {
-            const iriProgress = easeInCubic((progress - 0.68) / 0.32);
+          if (progress >= 0.65) {
+            const iriProgress = easeInCubic((progress - 0.65) / 0.35);
             setOverlayDOM(iriProgress);
           }
 
@@ -610,15 +491,14 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
           controls.update();
           approachLight.intensity = 0;
 
-          // Subtle idle orbit
-          if (!prefersReducedMotion) {
-            globeGroup.rotation.y += 0.0001;
+          if (!prefersReducedMotion && !userInteracting) {
+            indiaGroup.rotation.y = Math.sin(elapsed * 0.35) * 0.08;
+            indiaGroup.rotation.x = Math.cos(elapsed * 0.25) * 0.03;
           }
         }
 
-        // Pulse beacons + flow particles
         if (!prefersReducedMotion) {
-          const s = 1.0 + 0.25 * Math.sin(elapsed * 2.4);
+          const s = 1.0 + 0.22 * Math.sin(elapsed * 2.4);
           pulsingRings.forEach((r) => r.scale.set(s, s, 1));
           flowParticles.forEach((fp) => {
             const pt = (elapsed * fp.speed + fp.offset) % 1;
@@ -633,10 +513,13 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
       return () => {
         if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
         approachRef.current = null;
+        controls.removeEventListener('start', onControlStart);
+        controls.removeEventListener('end', onControlEnd);
+        controls.dispose();
         resizeObs.disconnect();
         renderer.dispose();
         scene.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
+          if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
             obj.geometry?.dispose();
             if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
             else obj.material?.dispose();
@@ -645,7 +528,6 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
       };
     }, [prefersReducedMotion, setOverlayDOM]);
 
-    // ── WebGL fallback ───────────────────────────────────────────────────────
     if (webGLError) {
       return (
         <div className="relative w-full h-full flex items-center justify-center p-8 bg-[#050B14]">
@@ -654,18 +536,17 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
               <span className="font-devanagari text-2xl font-bold text-[#38BDF8]">ऊर्जा</span>
             </div>
             <h3 className="font-display font-semibold text-lg text-white mb-2">
-              UrjaSetu Planetary Intelligence
+              UrjaSetu India Edge Fabric
             </h3>
             <p className="text-xs text-slate-400 font-sans leading-relaxed">
-              WebGL context is currently unavailable. The federated grid intelligence dashboard
-              is still fully accessible — click &quot;Enter the Grid&quot; to proceed.
+              WebGL context is currently unavailable. The federated intelligence dashboard
+              is still fully accessible — click &quot;Explore Fabric&quot; to proceed.
             </p>
           </div>
         </div>
       );
     }
 
-    // ── Render ───────────────────────────────────────────────────────────────
     return (
       <div
         ref={containerRef}
@@ -677,7 +558,6 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
           className="w-full h-full cursor-grab active:cursor-grabbing outline-none"
         />
 
-        {/* Coordinated iris overlay */}
         <div
           ref={overlayRef}
           className="absolute inset-0 z-30 pointer-events-none"
@@ -689,7 +569,6 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
           }}
         />
 
-        {/* Loading overlay */}
         {loading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#030712]/75 backdrop-blur-sm z-20">
             <div className="relative flex items-center justify-center w-12 h-12 mb-3">
@@ -698,25 +577,23 @@ export const CinematicEarth = forwardRef<CinematicEarthHandle, Props>(
               <span className="font-devanagari text-xs text-[#38BDF8]">ऊर्जा</span>
             </div>
             <span className="text-[11px] font-mono tracking-widest text-slate-400 uppercase">
-              CALIBRATING EARTH VIEW...
+              CALIBRATING INDIA GRID...
             </span>
           </div>
         )}
 
-        {/* Reset control */}
         <div className="absolute bottom-5 right-5 z-10">
           <button
             onClick={handleResetToIndia}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#071324]/90 hover:bg-[#0C1D33] border border-[#182F4E] text-slate-300 hover:text-white text-xs font-mono backdrop-blur-md transition-all shadow-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
-            title="Reset camera to default view"
-            aria-label="Reset camera to default Earth view"
+            title="Reset camera to default India view"
+            aria-label="Reset camera to default India view"
           >
             <RotateCcw className="w-3.5 h-3.5 text-[#38BDF8]" />
             <span>RESET VIEW</span>
           </button>
         </div>
 
-        {/* Anchor indicator */}
         <div className="absolute bottom-5 left-5 z-10 hidden sm:flex items-center gap-2 text-[10px] font-mono text-slate-500 bg-[#050D18]/85 px-3 py-1.5 rounded-lg border border-[#0F1E2E] backdrop-blur-sm pointer-events-none">
           <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8] animate-pulse" />
           <span>ANCHOR: 82.5°E 22.0°N — INDIA GRID</span>
