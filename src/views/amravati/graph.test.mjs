@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { centres, findCentreForSiteId, sites } from '../../data/amravatiSites.ts';
 import { AMRAVATI_ADJACENCY, AMRAVATI_EDGES, pathTo, shortestPathByKm } from './graph.ts';
+import { clusterCentresInScreenSpace, selectNonOverlappingLabels } from './mapLayout.ts';
 
 describe('Amravati Centres & Road Graph (M1)', () => {
   it('loads all 13 verified centres in Amravati district and maps all 16 existing sites', () => {
@@ -52,5 +53,36 @@ describe('Amravati Centres & Road Graph (M1)', () => {
     assert.ok(pathTo(0, 6).length >= 3, 'Energy corridor (0 -> Badnera 6) should be multi-hop');
     assert.ok(pathTo(0, 7).length >= 3, 'Industrial corridor (0 -> MIDC 7) should be multi-hop');
     assert.ok(pathTo(0, 2).length >= 3, 'Civic corridor (0 -> Irwin Chowk 2) should be multi-hop');
+  });
+
+  it('clusters dense nodes within pixel radius, keeps exempt nodes individual, and declutters labels under 16ms', () => {
+    const screenMap = new Map(
+      centres.map((c) => [
+        c.no,
+        // Dense city cluster 0..5 within ~15px; outer towns far apart
+        c.no <= 5 ? { x: 300 + c.no * 4, y: 240 + c.no * 3 } : { x: 120 + c.no * 60, y: 120 + (c.no % 3) * 80 },
+      ]),
+    );
+
+    const t0 = performance.now();
+    const { singles, clusters } = clusterCentresInScreenSpace(centres, screenMap, new Set([2]), 26, true);
+    const labelKeys = selectNonOverlappingLabels(
+      singles.map((s) => ({
+        key: `node-${s.no}`,
+        priority: s.no,
+        anchor: screenMap.get(s.no),
+        text: `${s.no} · ${s.name}`,
+        markerRadiusPx: 6,
+      })),
+      140,
+      11,
+    );
+    const elapsedMs = performance.now() - t0;
+
+    assert.ok(clusters.length >= 1, 'dense inner-city nodes should cluster');
+    assert.equal(clusters[0].containsHub, true);
+    assert.ok(singles.some((s) => s.no === 2), 'exempt node 2 must remain unclustered');
+    assert.ok(labelKeys.size >= 1);
+    assert.ok(elapsedMs < 16, `clustering + declutter took ${elapsedMs.toFixed(2)}ms (<16ms required)`);
   });
 });

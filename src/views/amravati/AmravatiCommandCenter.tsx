@@ -255,6 +255,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
             onRejectCycleDecision={() => void data.rejectCycleDecision()}
             restartEpoch={restartEpoch}
             cityView={data.cityView}
+            onSetCityView={data.setCityView}
             onToggleCityView={() => data.setCityView(!data.cityView)}
             mapMode={mapMode}
             onChangeMapMode={(m) => {
