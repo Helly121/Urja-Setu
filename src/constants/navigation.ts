@@ -15,20 +15,20 @@ export type AmravatiSection = 'fleet' | 'decisions' | 'privacy' | 'kpis';
 // Clean simplified sidebar: Landing button in Sidebar + these 8 primary views (zero sidebar badges)
 export const NAV_ITEMS: NavItem[] = [
   {
-    id: 'india-grid-explorer',
-    label: 'India Grid Explorer',
-    shortLabel: 'Explorer',
-    section: 'CORE',
-    icon: Globe,
-    description: 'Interactive India power grid with state selection and regional intelligence',
-  },
-  {
     id: 'amravati-command-center',
     label: 'Amravati Command Center',
     shortLabel: 'Amravati Hub',
     section: 'CORE',
     icon: MapPin,
     description: 'Unified Amravati district Edge AI, FL cycle, Fleet, Decisions, Privacy & KPIs',
+  },
+  {
+    id: 'india-grid-explorer',
+    label: 'India Grid Explorer',
+    shortLabel: 'Explorer',
+    section: 'CORE',
+    icon: Globe,
+    description: 'Interactive India power grid with state selection and regional intelligence',
   },
   {
     id: 'federated-learning',

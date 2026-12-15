@@ -14,10 +14,20 @@ import type { EnclaveRuntimeRow } from './useAmravatiData';
 import { getDisplayId, sanitizeDisplayText } from './amravatiSites';
 import styles from './Amravati.module.css';
 
+interface PrivacyComparisonStats {
+  centralizedMb: number;
+  maskedUpdatesKb: number;
+  edgeNodeCount: number;
+  readingsPerNode: number;
+  bytesPerReading: number;
+  assumptionTooltip: string;
+}
+
 interface SectionPanelsProps {
   activeSection: AmravatiSection | null;
   onChangeSection: (section: AmravatiSection | null) => void;
   selectedSiteId: string | null;
+  onSelectSite: (id: string | null) => void;
   onClearSiteFilter: () => void;
   sites: EnclaveRuntimeRow[];
   decisions: PlatformDecision[];
@@ -29,8 +39,16 @@ interface SectionPanelsProps {
   auditIntegrity: AuditVerifyResult;
   attackResults: AttackResultsPayload;
   kpis: ImpactKpiSummary;
+  privacyComparison: PrivacyComparisonStats;
   draining: boolean;
 }
+
+const LANE_DOT_COLORS: Record<string, string> = {
+  energy: '#14B8A6',
+  industrial: '#F59E0B',
+  civic: '#38BDF8',
+  hub: '#A855F7',
+};
 
 const TABS: Array<{ id: AmravatiSection; label: string }> = [
   { id: 'fleet', label: 'Edge Fleet' },
@@ -43,6 +61,7 @@ export const SectionPanels: React.FC<SectionPanelsProps> = ({
   activeSection,
   onChangeSection,
   selectedSiteId,
+  onSelectSite,
   onClearSiteFilter,
   sites,
   decisions,
@@ -54,11 +73,9 @@ export const SectionPanels: React.FC<SectionPanelsProps> = ({
   auditIntegrity,
   attackResults,
   kpis,
+  privacyComparison,
   draining,
 }) => {
-  const filteredSites = selectedSiteId
-    ? sites.filter((s) => s.site.id === selectedSiteId)
-    : sites;
   const filteredDecisions = selectedSiteId
     ? decisions.filter((d) => d.node_id === selectedSiteId || d.device_id === selectedSiteId)
     : decisions;
@@ -121,50 +138,81 @@ export const SectionPanels: React.FC<SectionPanelsProps> = ({
           {activeSection === 'fleet' && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-slate-400 border-b border-[#14253B]">
+                <thead className="text-slate-300 border-b border-[#14253B]">
                   <tr>
-                    <th className="py-1.5 pr-3">Node</th>
-                    <th className="py-1.5 pr-3">Lane</th>
-                    <th className="py-1.5 pr-3">CPU%</th>
-                    <th className="py-1.5 pr-3">RAM</th>
-                    <th className="py-1.5 pr-3">Latency p95</th>
-                    <th className="py-1.5 pr-3">Model</th>
-                    <th className="py-1.5 pr-3">Buffer</th>
-                    <th className="py-1.5">State</th>
+                    <th className="py-2 pr-3 font-semibold">Node</th>
+                    <th className="py-2 pr-3 font-semibold">Lane</th>
+                    <th className="py-2 pr-3 font-semibold">CPU%</th>
+                    <th className="py-2 pr-3 font-semibold">RAM</th>
+                    <th className="py-2 pr-3 font-semibold" title="Simulated local ONNX INT8 inference latency">
+                      Inference (ms)
+                    </th>
+                    <th className="py-2 pr-3 font-semibold" title="Simulated end-to-end windowing + inference latency">
+                      Sensor-to-alert (ms)
+                    </th>
+                    <th className="py-2 pr-3 font-semibold">Model</th>
+                    <th className="py-2 pr-3 font-semibold">Buffer</th>
+                    <th className="py-2 font-semibold">State</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#102033] text-slate-200">
-                  {filteredSites.map((row) => (
-                    <tr key={row.site.id}>
-                      <td className="py-1.5 pr-3">
-                        <span className={`${styles.mono} font-semibold text-white`}>{row.site.displayId}</span>{' '}
-                        <span className="text-slate-400 font-normal">({row.site.name})</span>
-                      </td>
-                      <td className={`${styles.mono} py-1.5 pr-3 uppercase text-slate-300`}>{row.site.lane}</td>
-                      <td className={`${styles.mono} py-1.5 pr-3`}>{row.cpuPercent.toFixed(1)}%</td>
-                      <td className={`${styles.mono} py-1.5 pr-3`}>{row.memoryMb} MB</td>
-                      <td className={`${styles.mono} py-1.5 pr-3`}>{row.latencyP95Ms.toFixed(3)} ms</td>
-                      <td className={`${styles.mono} py-1.5 pr-3 text-[#14B8A6]`}>{row.modelVersion}</td>
-                      <td className={`${styles.mono} py-1.5 pr-3`}>{row.bufferDepth}</td>
-                      <td className={`${styles.mono} py-1.5`}>
-                        <span
-                          className={
-                            row.status === 'offline_buffered'
-                              ? 'text-amber-300'
-                              : row.alertActive
-                                ? 'text-[#F59E0B] font-bold'
-                                : 'text-[#14B8A6]'
-                          }
-                        >
-                          {row.status === 'offline_buffered'
-                            ? 'offline_buffered'
-                            : row.alertActive
-                              ? 'alert'
-                              : 'online'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-[#102033] text-slate-200 text-xs">
+                  {sites.map((row) => {
+                    const isRowSelected = selectedSiteId === row.site.id;
+                    const dotColor = LANE_DOT_COLORS[row.site.lane] ?? '#94A3B8';
+                    return (
+                      <tr
+                        key={row.site.id}
+                        onClick={() => onSelectSite(isRowSelected ? null : row.site.id)}
+                        className={`cursor-pointer transition-colors ${
+                          isRowSelected
+                            ? 'bg-[#0D233D] ring-1 ring-inset ring-[#14B8A6]/60'
+                            : 'hover:bg-[#091829]'
+                        }`}
+                      >
+                        <td className="py-2 pr-3">
+                          <div className="inline-flex items-center gap-2">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: dotColor }}
+                              aria-hidden="true"
+                            />
+                            <span className={`${styles.mono} font-semibold text-white`}>{row.site.displayId}</span>
+                            <span className="text-slate-300 font-normal">({row.site.name})</span>
+                          </div>
+                        </td>
+                        <td className="py-2 pr-3 capitalize text-slate-200">{row.site.lane}</td>
+                        <td className={`${styles.mono} py-2 pr-3`}>{row.cpuPercent.toFixed(1)}%</td>
+                        <td className={`${styles.mono} py-2 pr-3`}>{row.memoryMb} MB</td>
+                        <td className={`${styles.mono} py-2 pr-3 text-slate-200`}>
+                          {row.inferenceMs.toFixed(3)}
+                        </td>
+                        <td className={`${styles.mono} py-2 pr-3 text-[#38BDF8]`}>
+                          {row.sensorToAlertMs.toFixed(2)}
+                        </td>
+                        <td className={`${styles.mono} py-2 pr-3 text-[#14B8A6]`}>{row.modelVersion}</td>
+                        <td className={`${styles.mono} py-2 pr-3`}>{row.bufferDepth}</td>
+                        <td className="py-2">
+                          <span
+                            className={
+                              row.peerOffline || row.status === 'offline_buffered'
+                                ? 'text-amber-300 font-medium'
+                                : row.alertActive
+                                  ? 'text-[#F59E0B] font-bold'
+                                  : 'text-[#14B8A6]'
+                            }
+                          >
+                            {row.peerOffline
+                              ? 'offline'
+                              : row.status === 'offline_buffered'
+                                ? 'buffered'
+                                : row.alertActive
+                                  ? 'alert'
+                                  : 'online'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -262,6 +310,32 @@ export const SectionPanels: React.FC<SectionPanelsProps> = ({
                       {auditIntegrity.valid ? `verified (${auditIntegrity.entries_checked})` : 'tampered'}
                     </span>
                   </span>
+                </div>
+
+                {/* D2 Wire Volume Comparison Card */}
+                <div
+                  title={privacyComparison.assumptionTooltip}
+                  className="p-2.5 rounded-lg bg-[#050C16] border border-[#14253B] space-y-1 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-400 uppercase font-medium">Data Exposure Comparison</span>
+                    <span className={`${styles.mono} text-[10px] text-slate-400`}>estimate · Simulated</span>
+                  </div>
+                  <div className="text-slate-300">
+                    Centralized approach:{' '}
+                    <span className={`${styles.mono} text-amber-300 font-semibold`}>
+                      ~{privacyComparison.centralizedMb.toFixed(2)} MB
+                    </span>{' '}
+                    raw data uploaded
+                  </div>
+                  <div className="text-slate-200">
+                    UrjaSetu:{' '}
+                    <span className={`${styles.mono} text-[#14B8A6] font-bold`}>0 B raw</span>,{' '}
+                    <span className={`${styles.mono} text-[#D8B4FE] font-semibold`}>
+                      ~{privacyComparison.maskedUpdatesKb.toFixed(1)} KB
+                    </span>{' '}
+                    masked updates
+                  </div>
                 </div>
               </div>
 

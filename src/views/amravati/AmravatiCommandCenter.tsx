@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, Pause, SkipForward, RotateCcw, WifiOff, Shield } from 'lucide-react';
+import { Play, Pause, SkipForward, RotateCcw, WifiOff, Shield, Presentation, Sparkles } from 'lucide-react';
 import type { AuthSession } from '../../types/platform';
 import type { AmravatiSection } from '../../constants/navigation';
 import { SCENARIOS, type ScenarioId } from './amravatiSites';
@@ -24,7 +24,9 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
 }) => {
   const data = useAmravatiData(session, initialSection ?? null, onReplayDetected);
   const [secAggOn, setSecAggOn] = useState<boolean>(true);
+  const [presenterMode, setPresenterMode] = useState<boolean>(false);
   const eventLogRef = useRef<HTMLDivElement | null>(null);
+  const stopGuidedDemo = data.stopGuidedDemo;
 
   useEffect(() => {
     const el = eventLogRef.current;
@@ -32,6 +34,19 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
       el.scrollTop = el.scrollHeight;
     }
   }, [data.eventLog.length]);
+
+  // D3: Pressing Esc exits both Guided demo and Presenter mode
+  useEffect(() => {
+    if (!presenterMode && !data.guidedDemo) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPresenterMode(false);
+        stopGuidedDemo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [presenterMode, data.guidedDemo, stopGuidedDemo]);
 
   return (
     <div className={`${styles.amravatiRoot} h-full overflow-hidden flex flex-col gap-2 p-2.5 bg-[#050B14] text-slate-100`}>
@@ -135,6 +150,35 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
             <Shield className="w-3.5 h-3.5" />
             <span>Privacy view</span>
           </button>
+
+          {/* D3: Start guided demo + Presenter mode */}
+          <button
+            type="button"
+            onClick={() => (data.guidedDemo ? data.stopGuidedDemo() : data.startGuidedDemo())}
+            className={`${styles.mono} inline-flex items-center gap-1 px-2.5 py-1 rounded-md border transition-colors ${
+              data.guidedDemo
+                ? 'bg-[#14B8A6] border-[#14B8A6] text-black font-bold'
+                : 'bg-[#050C16] border-[#1E3A5F] text-[#14B8A6] hover:border-[#14B8A6]/60'
+            }`}
+            title="Play Energy -> Industrial -> Civic loop (7 steps each, Esc to stop)"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{data.guidedDemo ? 'Stop demo' : 'Start guided demo'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPresenterMode((v) => !v)}
+            className={`${styles.mono} inline-flex items-center gap-1 px-2.5 py-1 rounded-md border transition-colors ${
+              presenterMode
+                ? 'bg-[#0D233D] border-[#38BDF8] text-[#38BDF8]'
+                : 'bg-[#050C16] border-[#1E3A5F] text-slate-300 hover:border-[#38BDF8]/50'
+            }`}
+            title="Hide bottom drawer and enlarge map + cycle card (Esc to exit)"
+          >
+            <Presentation className="w-3.5 h-3.5" />
+            <span>{presenterMode ? 'Exit presenter (Esc)' : 'Presenter mode'}</span>
+          </button>
         </div>
       </div>
 
@@ -206,6 +250,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
           networkCut={data.networkCut}
           draining={data.draining}
           privacyView={data.privacyView}
+          privacyComparison={data.privacyComparison}
           prefersReducedMotion={data.prefersReducedMotion}
           selectedSiteId={data.selectedSiteId}
           onSelectSite={data.setSelectedSiteId}
@@ -261,24 +306,28 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
         </div>
       </div>
 
-      {/* Collapsible Bottom Drawer (collapsed to single tab bar by default) */}
-      <SectionPanels
-        activeSection={data.activeSection}
-        onChangeSection={data.setActiveSection}
-        selectedSiteId={data.selectedSiteId}
-        onClearSiteFilter={() => data.setSelectedSiteId(null)}
-        sites={data.sitesWithRuntime}
-        decisions={data.decisions}
-        session={session}
-        onDecisionAction={(id, action) => void data.handleDecisionAction(id, action)}
-        ledgers={data.ledgers}
-        secAggOn={secAggOn}
-        onToggleSecAgg={() => setSecAggOn((v) => !v)}
-        auditIntegrity={data.auditIntegrity}
-        attackResults={data.attackResults}
-        kpis={data.kpis}
-        draining={data.draining}
-      />
+      {/* Collapsible Bottom Drawer (hidden in Presenter mode to enlarge map + cycle card) */}
+      {!presenterMode && (
+        <SectionPanels
+          activeSection={data.activeSection}
+          onChangeSection={data.setActiveSection}
+          selectedSiteId={data.selectedSiteId}
+          onSelectSite={data.setSelectedSiteId}
+          onClearSiteFilter={() => data.setSelectedSiteId(null)}
+          sites={data.sitesWithRuntime}
+          decisions={data.decisions}
+          session={session}
+          onDecisionAction={(id, action) => void data.handleDecisionAction(id, action)}
+          ledgers={data.ledgers}
+          secAggOn={secAggOn}
+          onToggleSecAgg={() => setSecAggOn((v) => !v)}
+          auditIntegrity={data.auditIntegrity}
+          attackResults={data.attackResults}
+          kpis={data.kpis}
+          privacyComparison={data.privacyComparison}
+          draining={data.draining}
+        />
+      )}
     </div>
   );
 };

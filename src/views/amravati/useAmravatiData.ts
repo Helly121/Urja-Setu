@@ -117,11 +117,25 @@ export interface EnclaveRuntimeRow {
   lastScore: number;
   liveMetricValue: string;
   latencyP95Ms: number;
+  /** D1: Seeded simulated inference vs end-to-end sensor-to-alert latencies */
+  inferenceMs: number;
+  sensorToAlertMs: number;
   cpuPercent: number;
   memoryMb: number;
   bufferDepth: number;
   modelVersion: string;
 }
+
+function deterministicSeedRatio(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+const GUIDED_DEMO_ORDER: ScenarioId[] = ['energy_tamper', 'industrial_wear', 'civic_congestion'];
 
 export interface CycleEventLogItem {
   id: string;
@@ -175,6 +189,7 @@ export function useAmravatiData(
   const [bufferBySite, setBufferBySite] = useState<Record<string, number>>({});
   const [localAlertsCount, setLocalAlertsCount] = useState<Record<string, number>>({});
   const [draining, setDraining] = useState<boolean>(false);
+  const [guidedDemo, setGuidedDemo] = useState<boolean>(false);
   const [eventLog, setEventLog] = useState<CycleEventLogItem[]>([]);
 
   const pushLog = useCallback(
@@ -249,14 +264,31 @@ export function useAmravatiData(
     };
   }, [session, markReplay]);
 
-  // Playing auto-advances every 3 seconds
+  // Playing auto-advances every 3 seconds; Guided demo loops Energy -> Industrial -> Civic (7 steps each)
   useEffect(() => {
-    if (!cycle.isPlaying) return;
+    if (!cycle.isPlaying && !guidedDemo) return;
     const timer = setInterval(() => {
-      setCycle((prev) => cycleReducer(prev, { type: 'NEXT_STEP' }));
+      setCycle((prev) => {
+        if (guidedDemo) {
+          if (prev.step === 5 && !prev.actedInCycle) {
+            return cycleReducer(prev, { type: 'APPROVE_AND_ACT' });
+          }
+          if (prev.step >= 7) {
+            const curIdx = GUIDED_DEMO_ORDER.indexOf(prev.scenarioId);
+            const nextScenario = GUIDED_DEMO_ORDER[(curIdx + 1) % GUIDED_DEMO_ORDER.length];
+            setCityView(nextScenario === 'civic_congestion');
+            return {
+              ...cycleReducer(prev, { type: 'SELECT_SCENARIO', scenarioId: nextScenario }),
+              isPlaying: true,
+            };
+          }
+          return { ...cycleReducer(prev, { type: 'NEXT_STEP' }), isPlaying: true };
+        }
+        return cycleReducer(prev, { type: 'NEXT_STEP' });
+      });
     }, 3000);
     return () => clearInterval(timer);
-  }, [cycle.isPlaying]);
+  }, [cycle.isPlaying, guidedDemo]);
 
   // Trigger simulated fault injection gently when entering Step 2 in live mode
   const lastInjectedRef = useRef<string>('');
@@ -547,6 +579,17 @@ export function useAmravatiData(
             : site.baselineMetricValue
         : site.baselineMetricValue;
 
+      const seed = deterministicSeedRatio(site.id);
+      const baseInf = hb?.inference_latency_p95_ms ?? site.latencyP95Ms;
+      const inferenceMs =
+        site.lane === 'hub'
+          ? Number((baseInf + (seed - 0.5) * 0.45).toFixed(2))
+          : Number((baseInf + 0.008 + seed * 0.029).toFixed(3));
+      const sensorToAlertMs =
+        site.lane === 'hub'
+          ? Number((4.8 + seed * 2.1).toFixed(2))
+          : Number((1.65 + seed * 2.85 + (site.lane === 'industrial' ? 0.55 : 0)).toFixed(2));
+
       return {
         site,
         status,
@@ -554,7 +597,9 @@ export function useAmravatiData(
         alertActive,
         lastScore,
         liveMetricValue,
-        latencyP95Ms: hb?.inference_latency_p95_ms ?? site.latencyP95Ms,
+        latencyP95Ms: baseInf,
+        inferenceMs,
+        sensorToAlertMs,
         cpuPercent: hb?.cpu_percent ?? site.cpuPercent,
         memoryMb: hb?.memory_mb ?? site.memoryMb,
         bufferDepth: bufferBySite[site.id] ?? hb?.queue_depth ?? 0,
@@ -589,6 +634,24 @@ export function useAmravatiData(
     };
   }, [liveLedgers, scenario, cycle.step, cycle.epsilonSpent, kpis.mean_detection_latency_ms, kpis.alerts_triggered, localAlertsCount, decisions]);
 
+  const privacyComparison = useMemo(() => {
+    const edgeNodeCount = Math.max(1, AMRAVATI_SITES.filter((s) => s.lane !== 'hub').length);
+    const bytesPerReading = 128;
+    const readingsPerNode = Math.max(1, Math.round(kpis.raw_bytes_kept_local / (edgeNodeCount * bytesPerReading)));
+    const centralizedMb = Number(
+      ((edgeNodeCount * readingsPerNode * bytesPerReading) / (1024 * 1024)).toFixed(2),
+    );
+    const maskedUpdatesKb = Number((kpis.derived_bytes_transmitted / 1024).toFixed(1));
+    return {
+      centralizedMb,
+      maskedUpdatesKb,
+      edgeNodeCount,
+      readingsPerNode,
+      bytesPerReading,
+      assumptionTooltip: `Estimate (Simulated): ${edgeNodeCount} edge nodes × ~${readingsPerNode} telemetry windows/node × ${bytesPerReading} B/reading vs derived/masked X25519 updates (${kpis.derived_bytes_transmitted.toLocaleString()} B).`,
+    };
+  }, [kpis.raw_bytes_kept_local, kpis.derived_bytes_transmitted]);
+
   return {
     cycle,
     scenario,
@@ -602,6 +665,16 @@ export function useAmravatiData(
     networkCut,
     toggleNetworkCut,
     draining,
+    guidedDemo,
+    startGuidedDemo: () => {
+      setGuidedDemo(true);
+      setCityView(false);
+      setCycle((s) => ({ ...createInitialCycleState('energy_tamper'), modelMinorVersion: s.modelMinorVersion, isPlaying: true }));
+    },
+    stopGuidedDemo: () => {
+      setGuidedDemo(false);
+      setCycle((s) => cycleReducer(s, { type: 'SET_PLAYING', isPlaying: false }));
+    },
     privacyView,
     setPrivacyView,
     isReplayMode,
@@ -613,11 +686,12 @@ export function useAmravatiData(
     eventLog,
     kpis,
     kpiStrip,
+    privacyComparison,
     ledgers: liveLedgers,
     auditIntegrity,
     attackResults: ATTACK_RESULTS,
     selectScenario: (scenarioId: ScenarioId) => {
-      // C4: Civic auto-zooms to City view; other scenarios return to District view
+      setGuidedDemo(false);
       setCityView(scenarioId === 'civic_congestion');
       setCycle((s) => cycleReducer(s, { type: 'SELECT_SCENARIO', scenarioId }));
     },
@@ -625,7 +699,10 @@ export function useAmravatiData(
       if (cycle.scenarioId === 'civic_congestion') setCityView(true);
       setCycle((s) => cycleReducer(s, { type: 'SET_PLAYING', isPlaying: true }));
     },
-    pause: () => setCycle((s) => cycleReducer(s, { type: 'SET_PLAYING', isPlaying: false })),
+    pause: () => {
+      setGuidedDemo(false);
+      setCycle((s) => cycleReducer(s, { type: 'SET_PLAYING', isPlaying: false }));
+    },
     nextStep: () => setCycle((s) => cycleReducer(s, { type: 'NEXT_STEP' })),
     restart: () => setCycle((s) => cycleReducer(s, { type: 'RESTART' })),
     approveAndAct: handleApproveCycleDecision,

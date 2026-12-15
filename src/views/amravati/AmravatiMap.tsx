@@ -85,6 +85,15 @@ function normalizeDistrictFeature(f: GeoFeature): GeoFeature {
   };
 }
 
+interface PrivacyComparisonStats {
+  centralizedMb: number;
+  maskedUpdatesKb: number;
+  edgeNodeCount: number;
+  readingsPerNode: number;
+  bytesPerReading: number;
+  assumptionTooltip: string;
+}
+
 interface AmravatiMapProps {
   sites: EnclaveRuntimeRow[];
   scenario: ScenarioSpec;
@@ -98,6 +107,7 @@ interface AmravatiMapProps {
   networkCut: boolean;
   draining: boolean;
   privacyView: boolean;
+  privacyComparison: PrivacyComparisonStats;
   prefersReducedMotion: boolean;
   selectedSiteId: string | null;
   onSelectSite: (id: string | null) => void;
@@ -125,6 +135,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
   networkCut,
   draining,
   privacyView,
+  privacyComparison,
   prefersReducedMotion,
   selectedSiteId,
   onSelectSite,
@@ -587,8 +598,35 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
         </svg>
 
         {privacyView && (
-          <div className={`${styles.mono} absolute top-2 left-2 px-2.5 py-1 rounded bg-[#050C16]/90 border border-[#A855F7]/50 text-[10px] text-[#D8B4FE]`}>
-            Trust boundary active: dotted raw telemetry stays inside · only solid purple masked deltas cross
+          <div className="absolute top-2 left-2 space-y-1.5 z-20 max-w-sm">
+            <div className={`${styles.mono} px-2.5 py-1 rounded bg-[#050C16]/95 border border-[#A855F7]/50 text-[10px] text-[#D8B4FE]`}>
+              Trust boundary active: dotted raw telemetry stays inside · only solid purple masked deltas cross
+            </div>
+            {/* D2 Privacy View Comparison Card */}
+            <div
+              title={privacyComparison.assumptionTooltip}
+              className="p-2.5 rounded-lg bg-[#050C16]/95 border border-[#1E3A5F] shadow-xl text-xs space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-white text-[11px]">Raw vs Federated Wire Volume</span>
+                <span className={`${styles.mono} text-[10px] text-slate-400`}>estimate</span>
+              </div>
+              <div className="text-[11px] text-slate-300">
+                Centralized approach:{' '}
+                <span className={`${styles.mono} text-amber-300 font-semibold`}>
+                  ~{privacyComparison.centralizedMb.toFixed(2)} MB
+                </span>{' '}
+                raw data uploaded
+              </div>
+              <div className="text-[11px] text-slate-200">
+                UrjaSetu:{' '}
+                <span className={`${styles.mono} text-[#14B8A6] font-bold`}>0 B raw</span>,{' '}
+                <span className={`${styles.mono} text-[#D8B4FE] font-semibold`}>
+                  ~{privacyComparison.maskedUpdatesKb.toFixed(1)} KB
+                </span>{' '}
+                masked updates
+              </div>
+            </div>
           </div>
         )}
 
