@@ -1,0 +1,278 @@
+# UrjaSetu Platform Configuration (Single Source of Truth)
+# PS-06: Privacy-Preserving Edge AI for Industrial & Civic Automation
+# All telemetry and sensor streams in this repository are SIMULATED.
+
+platform:
+  name: UrjaSetu
+  phase: 1
+  simulation_mode: true
+  seed: 42
+  schema_version: "1.0.0"
+
+ports:
+  mqtt: 1883
+  sensor_control_api: 8100
+  platform_api: 8000
+  edge_metrics_base: 8200
+
+mqtt:
+  host: "127.0.0.1"
+  docker_host: "mosquitto"
+  port: 1883
+  username: "urjasetu"
+  password: "urjasetu-dev"
+  qos: 1
+  keepalive_s: 60
+  topic_prefix: "urjasetu"
+  topic_template: "{prefix}/{vertical}/{node_id}/{device_id}/telemetry"
+  control_topic: "urjasetu/control/fault"
+
+differential_privacy:
+  clipping_norm_C: 1.0
+  noise_multiplier_sigma: 0.5
+  target_delta: 1.0e-5
+  fedprox_mu: 0.01
+
+verticals:
+  energy:
+    emit_interval_s: 1.0
+    fast_forward_step_s: 60.0
+    meters_per_node: 4
+    base_voltage_v: 230.0
+    voltage_jitter_v: 3.5
+    nominal_power_factor: 0.94
+    background_anomaly_prob: 0.05
+    fault_types:
+      - bypass
+      - shunting
+      - zero_tamper
+      - reverse_shift
+    nodes:
+      NR:
+        name: "Northern Regional Grid (Delhi / UP / Punjab)"
+        profile_type: "residential-heavy"
+        base_load_mean: 3.4
+        base_load_std: 1.2
+        anomaly_rate: 0.12
+        peak_hours: [19, 20, 21, 22]
+        offpeak_hours: [2, 3, 4, 5]
+      WR:
+        name: "Western Regional Grid (Maharashtra / Gujarat)"
+        profile_type: "industrial-heavy"
+        base_load_mean: 12.8
+        base_load_std: 2.1
+        anomaly_rate: 0.08
+        peak_hours: [9, 10, 11, 14, 15, 16]
+        offpeak_hours: [0, 1, 2]
+      SR:
+        name: "Southern Regional Grid (Karnataka / Tamil Nadu)"
+        profile_type: "agricultural-tech-hybrid"
+        base_load_mean: 5.2
+        base_load_std: 1.8
+        anomaly_rate: 0.14
+        peak_hours: [6, 7, 8, 17, 18]
+        offpeak_hours: [12, 13, 14]
+      ER:
+        name: "Eastern Regional Grid (West Bengal / Bihar / Odisha)"
+        profile_type: "commercial-mining-mixed"
+        base_load_mean: 6.8
+        base_load_std: 2.6
+        anomaly_rate: 0.18
+        peak_hours: [10, 11, 12, 18, 19]
+        offpeak_hours: [3, 4, 5]
+      NER:
+        name: "North-Eastern Regional Grid (Assam / Meghalaya)"
+        profile_type: "rural-seasonal"
+        base_load_mean: 2.1
+        base_load_std: 0.9
+        anomaly_rate: 0.10
+        peak_hours: [18, 19, 20]
+        offpeak_hours: [1, 2, 3, 4]
+
+  industrial:
+    emit_interval_s: 1.0
+    fast_forward_step_s: 60.0
+    ambient_temp_c: 31.0
+    fault_types:
+      - bearing_wear
+      - overload
+      - imbalance
+      - sensor_dropout
+    machine_profiles:
+      motor:
+        vibration_rms: 1.8
+        vibration_kurtosis: 3.0
+        motor_current: 28.0
+        temperature: 54.0
+        rpm: 1480.0
+        power_factor: 0.88
+        initial_rul_min_h: 180.0
+        initial_rul_max_h: 420.0
+      pump:
+        vibration_rms: 2.2
+        vibration_kurtosis: 3.1
+        motor_current: 36.0
+        temperature: 58.0
+        rpm: 1750.0
+        power_factor: 0.86
+        initial_rul_min_h: 150.0
+        initial_rul_max_h: 380.0
+      cnc:
+        vibration_rms: 1.4
+        vibration_kurtosis: 2.9
+        motor_current: 22.0
+        temperature: 49.0
+        rpm: 3200.0
+        power_factor: 0.91
+        initial_rul_min_h: 200.0
+        initial_rul_max_h: 480.0
+    physics:
+      wear_vib_gain: 3.6
+      wear_kurtosis_gain: 2.4
+      wear_temp_gain: 24.0
+      noise_fraction: 0.03
+      bearing_wear_rul_accel: 8.0
+      bearing_wear_vib_mult: 2.3
+      bearing_wear_kurtosis_add: 2.8
+      bearing_wear_temp_add: 18.0
+      overload_rul_accel: 5.0
+      overload_current_mult: 1.55
+      overload_temp_add: 15.0
+      overload_rpm_mult: 0.91
+      overload_pf_drop: 0.12
+      imbalance_vib_mult: 2.1
+      imbalance_kurtosis_add: 1.9
+      imbalance_osc_amp: 0.45
+    factories:
+      IND-AMR-TEX01:
+        name: "Amravati MIDC Textile Spinning Unit"
+        location: "MIDC Plot A-14, Amravati"
+        devices:
+          - device_id: "MTR-TEX-01"
+            machine_type: "motor"
+          - device_id: "CNC-TEX-02"
+            machine_type: "cnc"
+          - device_id: "PMP-TEX-03"
+            machine_type: "pump"
+      IND-AMR-COLD02:
+        name: "Nandgaon Peth Cold Storage Facility"
+        location: "Nandgaon Peth MIDC, Amravati"
+        devices:
+          - device_id: "MTR-CLD-01"
+            machine_type: "motor"
+          - device_id: "PMP-CLD-02"
+            machine_type: "pump"
+          - device_id: "MTR-CLD-03"
+            machine_type: "motor"
+      IND-AMR-PUMP03:
+        name: "MIDC Central Water & Effluent Pump Station"
+        location: "MIDC Sector C, Amravati"
+        devices:
+          - device_id: "PMP-WTR-01"
+            machine_type: "pump"
+          - device_id: "PMP-WTR-02"
+            machine_type: "pump"
+          - device_id: "CNC-WTR-03"
+            machine_type: "cnc"
+    cmapss:
+      subset: "FD001"
+      local_dir: "data/cmapss"
+      download_urls:
+        - "https://raw.githubusercontent.com/hankroark/Turbofan-Engine-Degradation-Prediction-dataset/master/CMAPSSData/train_FD001.txt"
+        - "https://data.nasa.gov/api/views/ff5v-kuh6/files/e87a4e42-488e-48a8-8b2f-b653c7b4166d"
+      dirichlet_alpha: 0.5
+      max_rul_cap: 125
+      sensor_indices: [2, 3, 4, 7, 11, 12]
+
+  civic:
+    emit_interval_s: 1.0
+    fast_forward_step_s: 60.0
+    node_id: "CIV-AMR-CITY01"
+    node_name: "Amravati Smart Civic Authority"
+    fault_types:
+      - accident
+      - road_block
+      - streetlight_fault
+      - water_leak
+      - sensor_dropout
+    traffic_params:
+      lanes: 4
+      cycle_seconds: 90
+      base_vehicles_per_lane: 14.0
+      morning_peak_hour: 9.5
+      morning_peak_width: 2.2
+      morning_peak_amp: 24.0
+      evening_peak_hour: 18.5
+      evening_peak_width: 2.5
+      evening_peak_amp: 28.0
+      free_flow_speed_kmph: 44.0
+      min_speed_kmph: 4.0
+      accident_speed_mult: 0.28
+      accident_queue_mult: 2.6
+      road_block_speed_kmph: 1.5
+      road_block_queue_mult: 3.4
+    streetlight_params:
+      sunrise_hour: 6.2
+      sunset_hour: 18.4
+      nominal_power_kw: 18.5
+      daytime_standby_kw: 0.4
+      fault_power_drop_mult: 0.35
+    water_params:
+      nominal_level_pct: 72.0
+      nominal_inflow_lpm: 420.0
+      nominal_outflow_lpm: 390.0
+      nominal_pressure_bar: 3.4
+      leak_outflow_mult: 1.65
+      leak_pressure_mult: 0.58
+      tank_capacity_liters: 500000.0
+    junctions:
+      - device_id: "JNC-RAJKAMAL"
+        name: "Rajkamal Chowk"
+        lat: 20.9319
+        lon: 77.7523
+        traffic_weight: 1.25
+      - device_id: "JNC-IRWIN"
+        name: "Irwin Chowk"
+        lat: 20.9374
+        lon: 77.7575
+        traffic_weight: 1.15
+      - device_id: "JNC-JAISTAMBH"
+        name: "Jaistambh Chowk"
+        lat: 20.9333
+        lon: 77.7501
+        traffic_weight: 1.10
+      - device_id: "JNC-PANCHAVATI"
+        name: "Panchavati Square"
+        lat: 20.9426
+        lon: 77.7681
+        traffic_weight: 1.05
+      - device_id: "JNC-GADGE"
+        name: "Gadge Nagar Square"
+        lat: 20.9465
+        lon: 77.7629
+        traffic_weight: 0.95
+      - device_id: "JNC-CAMP"
+        name: "Camp Road Junction"
+        lat: 20.9278
+        lon: 77.7728
+        traffic_weight: 0.85
+      - device_id: "JNC-BADNERA"
+        name: "Badnera Road Crossing"
+        lat: 20.9098
+        lon: 77.7536
+        traffic_weight: 1.15
+      - device_id: "JNC-SHEGAON"
+        name: "Shegaon Naka"
+        lat: 20.9554
+        lon: 77.7524
+        traffic_weight: 0.90
+    streetlights:
+      - device_id: "STR-AMR-EAST01"
+        name: "Rajkamal-Irwin Corridor Streetlights"
+      - device_id: "STR-AMR-NORTH02"
+        name: "Gadge Nagar-Shegaon Corridor Streetlights"
+    water_tanks:
+      - device_id: "WTR-WADALI-01"
+        name: "Wadali Overhead Reservoir"
+      - device_id: "WTR-TAPOVAN-02"
+        name: "Tapovan Distribution Tank"

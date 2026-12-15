@@ -1,0 +1,41 @@
+# UrjaSetu Phase 1+ Local Container Stack
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: urjasetu-mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/#", "-C", "1", "-u", "urjasetu", "-P", "urjasetu-dev"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # Phase 1 Sensor Control API & Simulators (optional container profile)
+  # sensors-control:
+  #   build: ..
+  #   command: python -m sensors.control --serve
+  #   ports:
+  #     - "8100:8100"
+  #   depends_on:
+  #     - mosquitto
+
+  # Phase 2 Placeholder: Edge AI Inference & Local FL Client Runtime
+  # edge-runtime:
+  #   build: ..
+  #   command: python -m edge.main
+  #   depends_on:
+  #     - mosquitto
+
+  # Phase 3 Placeholder: FastAPI Control Plane & FL Coordinator
+  # platform-api:
+  #   build: ..
+  #   command: uvicorn app:app --app-dir platform --host 0.0.0.0 --port 8000
+  #   ports:
+  #     - "8000:8000"
+  #   depends_on:
+  #     - mosquitto

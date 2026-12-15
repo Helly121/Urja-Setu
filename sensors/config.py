@@ -1,0 +1,221 @@
+"""
+Typed configuration loader for config/platform.yaml.
+All platform constants, ports, topics, nodes, and physics parameters live in platform.yaml.
+"""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+import yaml
+from pydantic import BaseModel, Field
+
+
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "platform.yaml"
+
+
+class PlatformMetaConfig(BaseModel):
+    name: str
+    phase: int
+    simulation_mode: bool
+    seed: int
+    schema_version: str
+
+
+class PortsConfig(BaseModel):
+    mqtt: int
+    sensor_control_api: int
+    platform_api: int
+    edge_metrics_base: int
+
+
+class MqttConfig(BaseModel):
+    host: str
+    docker_host: str
+    port: int
+    username: str
+    password: str
+    qos: int
+    keepalive_s: int
+    topic_prefix: str
+    topic_template: str
+    control_topic: str
+
+
+class DifferentialPrivacyConfig(BaseModel):
+    clipping_norm_C: float
+    noise_multiplier_sigma: float
+    target_delta: float
+    fedprox_mu: float
+
+
+class EnergyNodeConfig(BaseModel):
+    name: str
+    profile_type: str
+    base_load_mean: float
+    base_load_std: float
+    anomaly_rate: float
+    peak_hours: list[int]
+    offpeak_hours: list[int]
+
+
+class EnergyVerticalConfig(BaseModel):
+    emit_interval_s: float
+    fast_forward_step_s: float
+    meters_per_node: int
+    base_voltage_v: float
+    voltage_jitter_v: float
+    nominal_power_factor: float
+    background_anomaly_prob: float
+    fault_types: list[str]
+    nodes: dict[str, EnergyNodeConfig]
+
+
+class MachineProfileConfig(BaseModel):
+    vibration_rms: float
+    vibration_kurtosis: float
+    motor_current: float
+    temperature: float
+    rpm: float
+    power_factor: float
+    initial_rul_min_h: float
+    initial_rul_max_h: float
+
+
+class IndustrialPhysicsConfig(BaseModel):
+    wear_vib_gain: float
+    wear_kurtosis_gain: float
+    wear_temp_gain: float
+    noise_fraction: float
+    bearing_wear_rul_accel: float
+    bearing_wear_vib_mult: float
+    bearing_wear_kurtosis_add: float
+    bearing_wear_temp_add: float
+    overload_rul_accel: float
+    overload_current_mult: float
+    overload_temp_add: float
+    overload_rpm_mult: float
+    overload_pf_drop: float
+    imbalance_vib_mult: float
+    imbalance_kurtosis_add: float
+    imbalance_osc_amp: float
+
+
+class IndustrialDeviceConfig(BaseModel):
+    device_id: str
+    machine_type: str
+
+
+class IndustrialFactoryConfig(BaseModel):
+    name: str
+    location: str
+    devices: list[IndustrialDeviceConfig]
+
+
+class CmapssConfig(BaseModel):
+    subset: str
+    local_dir: str
+    download_urls: list[str]
+    dirichlet_alpha: float
+    max_rul_cap: int
+    sensor_indices: list[int]
+
+
+class IndustrialVerticalConfig(BaseModel):
+    emit_interval_s: float
+    fast_forward_step_s: float
+    ambient_temp_c: float
+    fault_types: list[str]
+    machine_profiles: dict[str, MachineProfileConfig]
+    physics: IndustrialPhysicsConfig
+    factories: dict[str, IndustrialFactoryConfig]
+    cmapss: CmapssConfig
+
+
+class TrafficParamsConfig(BaseModel):
+    lanes: int
+    cycle_seconds: int
+    base_vehicles_per_lane: float
+    morning_peak_hour: float
+    morning_peak_width: float
+    morning_peak_amp: float
+    evening_peak_hour: float
+    evening_peak_width: float
+    evening_peak_amp: float
+    free_flow_speed_kmph: float
+    min_speed_kmph: float
+    accident_speed_mult: float
+    accident_queue_mult: float
+    road_block_speed_kmph: float
+    road_block_queue_mult: float
+
+
+class StreetlightParamsConfig(BaseModel):
+    sunrise_hour: float
+    sunset_hour: float
+    nominal_power_kw: float
+    daytime_standby_kw: float
+    fault_power_drop_mult: float
+
+
+class WaterParamsConfig(BaseModel):
+    nominal_level_pct: float
+    nominal_inflow_lpm: float
+    nominal_outflow_lpm: float
+    nominal_pressure_bar: float
+    leak_outflow_mult: float
+    leak_pressure_mult: float
+    tank_capacity_liters: float
+
+
+class CivicDeviceLocationConfig(BaseModel):
+    device_id: str
+    name: str
+    lat: float | None = None
+    lon: float | None = None
+    traffic_weight: float | None = None
+
+
+class CivicVerticalConfig(BaseModel):
+    emit_interval_s: float
+    fast_forward_step_s: float
+    node_id: str
+    node_name: str
+    fault_types: list[str]
+    traffic_params: TrafficParamsConfig
+    streetlight_params: StreetlightParamsConfig
+    water_params: WaterParamsConfig
+    junctions: list[CivicDeviceLocationConfig]
+    streetlights: list[CivicDeviceLocationConfig]
+    water_tanks: list[CivicDeviceLocationConfig]
+
+
+class VerticalsConfig(BaseModel):
+    energy: EnergyVerticalConfig
+    industrial: IndustrialVerticalConfig
+    civic: CivicVerticalConfig
+
+
+class PlatformConfig(BaseModel):
+    platform: PlatformMetaConfig
+    ports: PortsConfig
+    mqtt: MqttConfig
+    differential_privacy: DifferentialPrivacyConfig
+    verticals: VerticalsConfig
+    raw: dict[str, Any] = Field(default_factory=dict, exclude=True)
+
+
+def load_platform_config(config_path: str | Path | None = None) -> PlatformConfig:
+    """Load and validate config/platform.yaml."""
+    env_path = os.environ.get("URJASETU_CONFIG")
+    resolved = Path(config_path or env_path or DEFAULT_CONFIG_PATH)
+    data = yaml.safe_load(resolved.read_text(encoding="utf-8"))
+    return PlatformConfig(**data, raw=data)
+
+
+@lru_cache(maxsize=4)
+def get_cached_config(config_path: str | None = None) -> PlatformConfig:
+    """Cached accessor for platform configuration."""
+    return load_platform_config(config_path)
