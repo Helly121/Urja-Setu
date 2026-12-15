@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { WifiOff, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { IndiaGridExplorer } from '../explorer/IndiaGridExplorer';
@@ -152,18 +152,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           session={session}
           onSwitchRole={onReturnToLanding}
         />
-
-        {session.isReplayMode && (
-          <div
-            data-testid="replay-mode-banner"
-            className="px-4 py-1.5 bg-amber-500/15 border-b border-amber-500/35 text-amber-200 text-xs font-mono flex items-center justify-center gap-2 shrink-0"
-          >
-            <WifiOff className="w-3.5 h-3.5 text-amber-300" />
-            <span>
-              Replay mode — Phase 6 control-plane API unreachable; rendering deterministic simulated telemetry &amp; benchmark replay.
-            </span>
-          </div>
-        )}
 
         <main className="flex-1 overflow-hidden relative flex flex-col">
           {renderMainContent()}
