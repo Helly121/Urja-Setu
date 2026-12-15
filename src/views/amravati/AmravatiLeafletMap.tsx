@@ -14,6 +14,42 @@ import type { CycleState, EnclaveRuntimeRow } from './useAmravatiData';
 import type { ScenarioId, ScenarioSpec } from './amravatiSites';
 import styles from './Amravati.module.css';
 
+// All tunable visual refinement constants in one block (Rule 7)
+export const MAP_VISUAL_CONFIG = {
+  districtBoundsPaddingPx: 20,
+  cityBoundsPaddingPx: 48,
+  minZoomBelowFit: 1,
+  maxBoundsExpandDeg: 0.8,
+  outsideDimOpacity: 0.35,
+  outsideDimPaneZIndex: 250,
+  boundaryPaneZIndex: 350,
+  linksPaneZIndex: 380,
+  boundaryGlowWeightPx: 8,
+  boundaryGlowOpacity: 0.25,
+  boundaryStrokeWeightPx: 3,
+  boundaryStrokeOpacity: 0.95,
+  boundaryFillOpacity: 0.1,
+  boundaryAccentColor: '#38BDF8',
+  boundaryStrokeColor: '#7DD3FC',
+  districtLabelFadeZoom: 11,
+  districtLabelOpacity: 0.55,
+  cityClusterThresholdZoom: 11,
+  kmLabelThresholdZoom: 12,
+  markerSizeDistrictPx: 12,
+  markerSizeDistrictHubPx: 16,
+  markerSizeCityPx: 22,
+  markerSizeCityHubPx: 28,
+  markerDistrictOutlinePx: 1.5,
+  clusterRadiusPx: 26,
+  clusterBadgeSizePx: 24,
+  clusterDebounceMs: 120,
+  linkWeightPx: 1.5,
+  linkOpacity: 0.5,
+  labelFontPx: 11,
+  labelMaxWidthPx: 140,
+  districtPriorityNos: [0, 6, 9, 10, 11] as number[],
+} as const;
+
 interface PrivacyComparisonStats {
   centralizedMb: number;
   maskedUpdatesKb: number;
@@ -24,6 +60,7 @@ interface PrivacyComparisonStats {
 }
 
 export type MapMode = 'real' | 'schematic';
+export type BasemapTheme = 'dark' | 'light';
 
 interface AmravatiLeafletMapProps {
   sites: EnclaveRuntimeRow[];
@@ -56,9 +93,30 @@ const LANE_COLORS: Record<string, string> = {
   hub: '#A855F7',
 };
 
+// Keyless OpenStreetMap tiles (CARTO basemaps.cartocdn.com requires an API key in this environment)
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-// Major cities & talukas across Amravati district (omits tightly overlapping inner-city micro-nodes)
+// Coarse Amravati district polygon fallback while /geo/districts/maharashtra.json loads
+const FALLBACK_AMRAVATI_GEOJSON: GeoJSON.Feature<GeoJSON.Polygon> = {
+  type: 'Feature',
+  properties: { name: 'Amravati', state: 'Maharashtra' },
+  geometry: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [77.05, 20.85],
+        [77.15, 21.35],
+        [77.55, 21.52],
+        [78.25, 21.48],
+        [78.32, 21.05],
+        [78.02, 20.72],
+        [77.45, 20.74],
+        [77.05, 20.85],
+      ],
+    ],
+  },
+};
+
 const DISTRICT_MAJOR_NOS = [0, 6, 8, 9, 10, 11, 12];
 const DISTRICT_DISPLAY_LINKS: Array<[number, number]> = [
   [0, 6],
@@ -71,7 +129,6 @@ const DISTRICT_DISPLAY_LINKS: Array<[number, number]> = [
   [9, 12],
 ];
 
-// Well-separated Amravati city nodes (omits sub-400m 1 Jaistambh & 5 Cotton Market overlaps)
 const CITY_MAJOR_NOS = [0, 2, 3, 4, 6, 7, 8];
 const CITY_DISPLAY_LINKS: Array<[number, number]> = [
   [0, 2],
@@ -85,12 +142,38 @@ const CITY_DISPLAY_LINKS: Array<[number, number]> = [
   [2, 8],
 ];
 
-// Primary multi-hop corridor destination per scenario so all 3 verticals animate along road edges
 const SCENARIO_CORRIDOR_CENTRE: Record<ScenarioId, number> = {
-  energy_tamper: 6, // Badnera substation corridor
-  industrial_wear: 7, // MIDC Amravati factory corridor
-  civic_congestion: 2, // Irwin Chowk corridor
+  energy_tamper: 6,
+  industrial_wear: 7,
+  civic_congestion: 2,
 };
+
+function extractDistrictOuterRingsLatLng(feature: GeoJSON.Feature): Array<Array<[number, number]>> {
+  const geom = feature.geometry;
+  if (!geom) return [];
+  if (geom.type === 'Polygon') {
+    const outer = geom.coordinates[0] ?? [];
+    return [outer.map(([lng, lat]) => [lat, lng] as [number, number])];
+  }
+  if (geom.type === 'MultiPolygon') {
+    return geom.coordinates
+      .map((poly) => (poly[0] ?? []).map(([lng, lat]) => [lat, lng] as [number, number]))
+      .filter((ring) => ring.length > 0);
+  }
+  return [];
+}
+
+function computeCentroidLatLng(rings: Array<Array<[number, number]>>): [number, number] {
+  const pts = rings[0] ?? [];
+  if (pts.length === 0) return [21.08, 77.66];
+  let sumLat = 0;
+  let sumLng = 0;
+  for (const [lat, lng] of pts) {
+    sumLat += lat;
+    sumLng += lng;
+  }
+  return [sumLat / pts.length, sumLng / pts.length];
+}
 
 function isCalibrationEnabled(): boolean {
   if (typeof window === 'undefined') return false;
@@ -154,7 +237,9 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const dimLayerRef = useRef<L.LayerGroup | null>(null);
   const boundaryLayerRef = useRef<L.LayerGroup | null>(null);
+  const districtLabelLayerRef = useRef<L.LayerGroup | null>(null);
   const linksLayerRef = useRef<L.LayerGroup | null>(null);
   const privacyLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
@@ -175,11 +260,14 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
   const [decisionAnchorPt, setDecisionAnchorPt] = useState<{ x: number; y: number } | null>(null);
   const [mapSize, setMapSize] = useState<{ width: number; height: number }>({ width: 680, height: 420 });
-  const [amravatiGeoJson, setAmravatiGeoJson] = useState<GeoJSON.Feature | null>(null);
+  const [amravatiGeoJson, setAmravatiGeoJson] = useState<GeoJSON.Feature>(FALLBACK_AMRAVATI_GEOJSON);
+  const [highlightDistrict, setHighlightDistrict] = useState<boolean>(true);
+  const [basemapTheme, setBasemapTheme] = useState<BasemapTheme>('dark');
+  const [currentZoom, setCurrentZoom] = useState<number>(10);
 
   const activeCentres = calibrateMode ? calibratedCentres : centres;
 
-  // Load Amravati district boundary polygon locally so Amravati is highlighted on the OSM map
+  // Load real Amravati district polygon from bundled Maharashtra GeoJSON
   useEffect(() => {
     let active = true;
     fetch('/geo/districts/maharashtra.json')
@@ -192,12 +280,29 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
         if (found) setAmravatiGeoJson(found);
       })
       .catch(() => {
-        // optional district highlight
+        // fallback polygon remains active
       });
     return () => {
       active = false;
     };
   }, []);
+
+  const districtOuterRings = useMemo(
+    () => extractDistrictOuterRingsLatLng(amravatiGeoJson),
+    [amravatiGeoJson],
+  );
+
+  const districtBounds = useMemo(() => {
+    if (districtOuterRings.length === 0) {
+      return L.latLngBounds([20.72, 77.05], [21.52, 78.32]);
+    }
+    return L.latLngBounds(districtOuterRings.flat());
+  }, [districtOuterRings]);
+
+  const districtCentroid = useMemo(
+    () => computeCentroidLatLng(districtOuterRings),
+    [districtOuterRings],
+  );
 
   const centreByNo = useMemo(
     () => new Map(activeCentres.map((c) => [c.no, c])),
@@ -233,11 +338,9 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     [sites, scenario.targetSiteId],
   );
 
-  // Visible major centres & non-overlapping edges for current view (District vs City)
   const visibleCentreNos = useMemo(() => {
     if (cityView) return CITY_MAJOR_NOS;
     const nos = [...DISTRICT_MAJOR_NOS];
-    // Include industrial factory node 7 when Industrial scenario or node 7 is selected
     if ((scenario.id === 'industrial_wear' || selectedCentre?.no === 7) && !nos.includes(7)) {
       nos.push(7);
     }
@@ -262,7 +365,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     });
   }, [cityView, visibleCentreNos]);
 
-  // Shortest graph path between hub (0) and scenario's corridor centre
   const activeGraphPathNos = useMemo(() => {
     const rawTargetNo = targetCentre?.no ?? 0;
     const routeTargetNo = rawTargetNo === 0 ? SCENARIO_CORRIDOR_CENTRE[scenario.id] : rawTargetNo;
@@ -283,7 +385,29 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     return s;
   }, [activeGraphPathNos]);
 
-  // 1. Imperative Leaflet map mount, OpenStreetMap white-mode basemap, ResizeObserver
+  const fitDistrictToView = (map: L.Map, bounds: L.LatLngBounds, animate: boolean) => {
+    map.fitBounds(bounds, {
+      padding: [MAP_VISUAL_CONFIG.districtBoundsPaddingPx, MAP_VISUAL_CONFIG.districtBoundsPaddingPx],
+      animate,
+      duration: animate ? 0.65 : 0,
+    });
+    const fittedZoom = map.getZoom();
+    map.setMinZoom(Math.max(1, fittedZoom - MAP_VISUAL_CONFIG.minZoomBelowFit));
+    const maxB = L.latLngBounds(
+      [
+        bounds.getSouth() - MAP_VISUAL_CONFIG.maxBoundsExpandDeg,
+        bounds.getWest() - MAP_VISUAL_CONFIG.maxBoundsExpandDeg,
+      ],
+      [
+        bounds.getNorth() + MAP_VISUAL_CONFIG.maxBoundsExpandDeg,
+        bounds.getEast() + MAP_VISUAL_CONFIG.maxBoundsExpandDeg,
+      ],
+    );
+    map.setMaxBounds(maxB);
+    setCurrentZoom(fittedZoom);
+  };
+
+  // 1. Imperative Leaflet map mount, custom panes, ResizeObserver, tileerror fallback
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -297,10 +421,11 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     userInteractedRef.current = false;
 
     const map = L.map(el, {
-      center: [21.02, 77.65],
+      center: [21.08, 77.66],
       zoom: 10,
       zoomControl: true,
       attributionControl: true,
+      maxBoundsViscosity: 0.85,
       fadeAnimation: !prefersReducedMotion,
       zoomAnimation: !prefersReducedMotion,
     });
@@ -308,8 +433,23 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     map.zoomControl.setPosition('topleft');
     L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
 
+    // Custom panes (V1.3 outside-dim below boundary, boundary glow/stroke below links & markers)
+    const dimPane = map.createPane('outside-dim-pane');
+    dimPane.style.zIndex = String(MAP_VISUAL_CONFIG.outsideDimPaneZIndex);
+    dimPane.style.pointerEvents = 'none';
+
+    const boundaryPane = map.createPane('district-boundary-pane');
+    boundaryPane.style.zIndex = String(MAP_VISUAL_CONFIG.boundaryPaneZIndex);
+    boundaryPane.style.pointerEvents = 'none';
+
+    const linksPane = map.createPane('network-links-pane');
+    linksPane.style.zIndex = String(MAP_VISUAL_CONFIG.linksPaneZIndex);
+
     map.on('dragstart', () => {
       userInteractedRef.current = true;
+    });
+    map.on('zoomend', () => {
+      setCurrentZoom(map.getZoom());
     });
 
     const tileLayer = L.tileLayer(OSM_TILE_URL, {
@@ -328,7 +468,9 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
 
     tileLayer.addTo(map);
 
+    const dimLayer = L.layerGroup().addTo(map);
     const boundaryLayer = L.layerGroup().addTo(map);
+    const districtLabelLayer = L.layerGroup().addTo(map);
     const linksLayer = L.layerGroup().addTo(map);
     const privacyLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
@@ -336,26 +478,16 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     const packetLayer = L.layerGroup().addTo(map);
 
     mapRef.current = map;
+    dimLayerRef.current = dimLayer;
     boundaryLayerRef.current = boundaryLayer;
+    districtLabelLayerRef.current = districtLabelLayer;
     linksLayerRef.current = linksLayer;
     privacyLayerRef.current = privacyLayer;
     routeLayerRef.current = routeLayer;
     markersLayerRef.current = markersLayer;
     packetLayerRef.current = packetLayer;
 
-    const fitInitialBounds = () => {
-      const targetNos = cityView ? [0, 2, 3, 4] : DISTRICT_MAJOR_NOS;
-      const targetList = targetNos.map((n) => centreByNo.get(n)).filter((c): c is AmravatiCentre => Boolean(c));
-      if (targetList.length === 0) return;
-      const bounds = L.latLngBounds(targetList.map((c) => [c.lat, c.lng] as [number, number]));
-      map.fitBounds(bounds, {
-        padding: cityView ? [56, 56] : [40, 40],
-        maxZoom: cityView ? 14 : 11,
-        animate: false,
-      });
-    };
-
-    fitInitialBounds();
+    fitDistrictToView(map, districtBounds, false);
 
     const handleOffline = () => {
       if (!fellBack) {
@@ -380,13 +512,14 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
             map.invalidateSize({ animate: false });
             if (
               !userInteractedRef.current &&
+              !cityView &&
               w > 240 &&
               h > 160 &&
               (Math.abs(w - lastFitW) > 24 || Math.abs(h - lastFitH) > 24)
             ) {
               lastFitW = w;
               lastFitH = h;
-              fitInitialBounds();
+              fitDistrictToView(map, districtBounds, false);
             }
           })
         : null;
@@ -397,7 +530,9 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
       ro?.disconnect();
       map.remove();
       mapRef.current = null;
+      dimLayerRef.current = null;
       boundaryLayerRef.current = null;
+      districtLabelLayerRef.current = null;
       linksLayerRef.current = null;
       privacyLayerRef.current = null;
       routeLayerRef.current = null;
@@ -407,64 +542,114 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefersReducedMotion]);
 
-  // 2. Render Amravati district boundary highlight
+  // 2. V1.2 + V1.3 Dual-layer district boundary glow/stroke & inverted evenodd outside dim
   useEffect(() => {
-    const layer = boundaryLayerRef.current;
+    const dimLayer = dimLayerRef.current;
+    const boundaryLayer = boundaryLayerRef.current;
+    if (!dimLayer || !boundaryLayer) return;
+
+    dimLayer.clearLayers();
+    boundaryLayer.clearLayers();
+
+    if (highlightDistrict && districtOuterRings.length > 0) {
+      const worldRing: Array<[number, number]> = [
+        [-85, -180],
+        [-85, 180],
+        [85, 180],
+        [85, -180],
+      ];
+      L.polygon([worldRing, ...districtOuterRings], {
+        pane: 'outside-dim-pane',
+        stroke: false,
+        fillColor: '#000000',
+        fillOpacity: MAP_VISUAL_CONFIG.outsideDimOpacity,
+        fillRule: 'evenodd',
+        interactive: false,
+      }).addTo(dimLayer);
+    }
+
+    if (highlightDistrict) {
+      // Soft wide glow underneath
+      L.geoJSON(amravatiGeoJson, {
+        pane: 'district-boundary-pane',
+        style: {
+          color: MAP_VISUAL_CONFIG.boundaryAccentColor,
+          weight: MAP_VISUAL_CONFIG.boundaryGlowWeightPx,
+          opacity: MAP_VISUAL_CONFIG.boundaryGlowOpacity,
+          lineJoin: 'round',
+          lineCap: 'round',
+          fillOpacity: 0,
+        },
+        interactive: false,
+      }).addTo(boundaryLayer);
+
+      // Crisp bright solid boundary + light accent tint inside
+      L.geoJSON(amravatiGeoJson, {
+        pane: 'district-boundary-pane',
+        style: {
+          color: MAP_VISUAL_CONFIG.boundaryStrokeColor,
+          weight: MAP_VISUAL_CONFIG.boundaryStrokeWeightPx,
+          opacity: MAP_VISUAL_CONFIG.boundaryStrokeOpacity,
+          lineJoin: 'round',
+          lineCap: 'round',
+          fillColor: MAP_VISUAL_CONFIG.boundaryAccentColor,
+          fillOpacity: MAP_VISUAL_CONFIG.boundaryFillOpacity,
+        },
+        interactive: false,
+      }).addTo(boundaryLayer);
+    }
+  }, [amravatiGeoJson, districtOuterRings, highlightDistrict]);
+
+  // 3. V1.4 "AMRAVATI DISTRICT" watermark label near centroid (fades out at zoom >= 11)
+  useEffect(() => {
+    const layer = districtLabelLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
-    if (!amravatiGeoJson) return;
+    if (!highlightDistrict || currentZoom >= MAP_VISUAL_CONFIG.districtLabelFadeZoom) return;
 
-    L.geoJSON(amravatiGeoJson, {
-      style: {
-        color: '#0284C7',
-        weight: 2.5,
-        opacity: 0.9,
-        fillColor: '#38BDF8',
-        fillOpacity: 0.09,
-        dashArray: '5 3',
-      },
-      interactive: false,
-    }).addTo(layer);
-  }, [amravatiGeoJson]);
+    const cls =
+      basemapTheme === 'light'
+        ? `${styles.leafletDistrictWatermark} ${styles.leafletDistrictWatermarkLight}`
+        : styles.leafletDistrictWatermark;
 
-  // 3. Sync City vs District toggle (manual or auto) & scenario auto-zoom
+    const icon = L.divIcon({
+      className: '',
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+      html: `<div class="${cls}" style="opacity: ${MAP_VISUAL_CONFIG.districtLabelOpacity};">AMRAVATI DISTRICT</div>`,
+    });
+    L.marker(districtCentroid, { icon, interactive: false, keyboard: false }).addTo(layer);
+  }, [districtCentroid, currentZoom, highlightDistrict, basemapTheme]);
+
+  // 4. V1.1 Fit view to DISTRICT bounds in District view, or City nodes in City view / Civic scenario
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     userInteractedRef.current = false;
     map.invalidateSize({ animate: false });
 
-    const animOpts = {
-      animate: !prefersReducedMotion,
-      duration: prefersReducedMotion ? 0 : 0.8,
-    };
+    const animate = !prefersReducedMotion;
+    const animOpts = { animate, duration: animate ? 0.75 : 0 };
 
     if (cityView || scenario.id === 'civic_congestion') {
       const subset = [0, 2, 3, 4].map((n) => centreByNo.get(n)).filter((c): c is AmravatiCentre => Boolean(c));
       if (subset.length > 0) {
         const b = L.latLngBounds(subset.map((c) => [c.lat, c.lng] as [number, number]));
-        map.fitBounds(b, { padding: [56, 56], maxZoom: 14, ...animOpts });
+        map.fitBounds(b, {
+          padding: [MAP_VISUAL_CONFIG.cityBoundsPaddingPx, MAP_VISUAL_CONFIG.cityBoundsPaddingPx],
+          maxZoom: 14,
+          ...animOpts,
+        });
+        setCurrentZoom(map.getZoom());
       }
       return;
     }
 
-    if (scenario.id === 'industrial_wear') {
-      const subset = [0, 6, 7].map((n) => centreByNo.get(n)).filter((c): c is AmravatiCentre => Boolean(c));
-      if (subset.length > 0) {
-        const b = L.latLngBounds(subset.map((c) => [c.lat, c.lng] as [number, number]));
-        map.fitBounds(b, { padding: [64, 64], maxZoom: 12, ...animOpts });
-      }
-      return;
-    }
+    // Fit full Amravati district polygon bounds in District view (V1.1 hero framing)
+    fitDistrictToView(map, districtBounds, animate);
+  }, [cityView, scenario.id, restartEpoch, prefersReducedMotion, centreByNo, districtBounds]);
 
-    const districtList = DISTRICT_MAJOR_NOS.map((n) => centreByNo.get(n)).filter((c): c is AmravatiCentre => Boolean(c));
-    if (districtList.length > 0) {
-      const b = L.latLngBounds(districtList.map((c) => [c.lat, c.lng] as [number, number]));
-      map.fitBounds(b, { padding: [40, 40], maxZoom: 11, ...animOpts });
-    }
-  }, [cityView, scenario.id, restartEpoch, prefersReducedMotion, centreByNo]);
-
-  // 4. Selection sync: pan/fly when row selected in Edge Fleet table
+  // 5. Selection sync: pan/fly when row selected in Edge Fleet table
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedCentre) {
@@ -480,7 +665,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     });
   }, [selectedCentre, cityView, prefersReducedMotion]);
 
-  // 5. Anchored Step 5 decision card synced to target marker pixel coordinates
+  // 6. Anchored Step 5 decision card synced to target marker pixel coordinates
   useEffect(() => {
     const map = mapRef.current;
     if (!map || cycle.step !== 5 || !targetCentre) {
@@ -500,7 +685,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     };
   }, [cycle.step, targetCentre]);
 
-  // 6. Render base road links & crisp white distance pills
+  // 7. Render road links & km midpoint pills
   useEffect(() => {
     const layer = linksLayerRef.current;
     if (!layer) return;
@@ -521,9 +706,10 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
           [cb.lat, cb.lng],
         ],
         {
-          color: isCut ? '#64748B' : networkCut ? '#475569' : '#1E293B',
-          weight: isCut ? 2.6 : 2.3,
-          opacity: networkCut ? 0.65 : 0.88,
+          pane: 'network-links-pane',
+          color: isCut ? '#64748B' : networkCut ? '#475569' : basemapTheme === 'dark' ? '#38BDF8' : '#1E293B',
+          weight: isCut ? 2.4 : 2.0,
+          opacity: networkCut ? 0.65 : basemapTheme === 'dark' ? 0.65 : 0.85,
           dashArray: networkCut ? '6 6' : undefined,
         },
       );
@@ -544,9 +730,9 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
       midMarker.bindTooltip(tooltipText, { direction: 'top', offset: [0, -8] });
       midMarker.addTo(layer);
     }
-  }, [visibleEdges, centreByNo, networkCut, activePathEdgeSet]);
+  }, [visibleEdges, centreByNo, networkCut, activePathEdgeSet, basemapTheme]);
 
-  // 7. Privacy view: dashed 140m "trust boundary" circles
+  // 8. Privacy view: dashed "trust boundary" circles
   useEffect(() => {
     const layer = privacyLayerRef.current;
     if (!layer) return;
@@ -575,7 +761,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     }
   }, [privacyView, visibleCentres, targetCentre.no, cityView]);
 
-  // 8. Highlight active multi-hop route & animate packets via requestAnimationFrame
+  // 9. Highlight active multi-hop route & animate packets via requestAnimationFrame
   useEffect(() => {
     const routeLayer = routeLayerRef.current;
     const packetLayer = packetLayerRef.current;
@@ -599,7 +785,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     if (isRawOnlyStep && targetCentre) {
       L.circleMarker([targetCentre.lat, targetCentre.lng], {
         radius: 22,
-        color: '#475569',
+        color: '#94A3B8',
         weight: 2,
         dashArray: '3 4',
         fillOpacity: 0,
@@ -616,7 +802,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     if (isLearnStep) {
       const revPts = [...pathPts].reverse();
       L.polyline(revPts, {
-        color: '#9333EA',
+        color: '#A855F7',
         weight: 3.4,
         opacity: 0.9,
         interactive: false,
@@ -627,7 +813,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
           radius: 5.5,
           color: '#FFFFFF',
           weight: 1.5,
-          fillColor: '#9333EA',
+          fillColor: '#A855F7',
           fillOpacity: 1,
           interactive: false,
         }).addTo(packetLayer);
@@ -637,7 +823,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
 
     if (isGlobalStep) {
       L.polyline(pathPts, {
-        color: '#0D9488',
+        color: '#14B8A6',
         weight: 3.0,
         dashArray: '6 8',
         opacity: 0.9,
@@ -649,7 +835,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
           radius: 5.5,
           color: '#FFFFFF',
           weight: 1.5,
-          fillColor: '#0D9488',
+          fillColor: '#14B8A6',
           fillOpacity: 1,
           interactive: false,
         }).addTo(packetLayer);
@@ -659,7 +845,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
 
     if (isActuatorStep) {
       L.polyline(pathPts, {
-        color: '#D97706',
+        color: '#F59E0B',
         weight: 3.6,
         opacity: 0.95,
         interactive: false,
@@ -707,7 +893,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     targetCentre,
   ]);
 
-  // 9. Render non-overlapping numbered major city & taluka markers
+  // 10. Render numbered markers
   useEffect(() => {
     const layer = markersLayerRef.current;
     if (!layer) return;
@@ -736,7 +922,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
         .filter(Boolean)
         .join(' ');
 
-      // Place pill above circle for 0 (Amravati) & 12 (Achalpur MIDC) & 3 (Panchwati) to keep neighboring pills completely clear
       const placePillTop = c.no === 0 || c.no === 12 || c.no === 3;
       const pillClasses = placePillTop
         ? `${styles.leafletNamePill} ${styles.leafletNamePillTop}`
@@ -844,20 +1029,25 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     }
   };
 
+  const hostClasses = [
+    styles.leafletHost,
+    basemapTheme === 'light' ? styles.leafletHostLight : '',
+    basemapTheme === 'dark' ? styles.leafletTileDark : styles.leafletTileLight,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <div className="relative h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-2.5 flex flex-col overflow-hidden">
-      {/* Map Header */}
+      {/* Tidy Map Header + Grouped Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 shrink-0 z-10">
-        <div className="flex flex-wrap items-center gap-2.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="text-white font-semibold tracking-wide">
-            {cityView ? 'Amravati City Road Network' : 'Amravati District Cities & Talukas'}
-          </span>
-          <span className={`${styles.mono} text-slate-400`}>
-            {visibleCentres.length} Centres · {visibleEdges.length} Links
+            {cityView ? 'Amravati City Road Network' : 'Amravati District'}
           </span>
           {(networkCut || draining) && (
             <span className={`${styles.mono} px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] text-amber-300`}>
-              {networkCut ? 'Uplink cut · Local buffering active (Sim)' : 'Replaying buffered queue -> 0'}
+              {networkCut ? 'Uplink cut · Buffering' : 'Draining queue -> 0'}
             </span>
           )}
           {offlineNotice && (
@@ -867,28 +1057,75 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className={`${styles.mono} flex flex-wrap items-center gap-1.5 text-[10.5px]`}>
           {calibrateMode && (
             <button
               type="button"
               onClick={handleCopyCalibratedJson}
-              className={`${styles.mono} inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] border border-[#F59E0B] bg-[#F59E0B]/15 text-amber-200 hover:bg-[#F59E0B]/25`}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#F59E0B] bg-[#F59E0B]/15 text-amber-200 hover:bg-[#F59E0B]/25"
             >
               <Copy className="w-3 h-3" />
-              <span>{copiedJson ? 'Copied sites JSON!' : 'Copy sites JSON'}</span>
+              <span>{copiedJson ? 'Copied!' : 'Copy sites JSON'}</span>
             </button>
           )}
 
+          {/* V1.3 Highlight District Toggle */}
+          <button
+            type="button"
+            aria-pressed={highlightDistrict}
+            onClick={() => setHighlightDistrict((v) => !v)}
+            className={`px-2 py-0.5 rounded border transition-colors ${
+              highlightDistrict
+                ? 'bg-[#0D233D] border-[#38BDF8]/70 text-[#7DD3FC]'
+                : 'bg-[#050C16] border-[#1E3A5F] text-slate-300 hover:text-white'
+            }`}
+          >
+            Highlight district
+          </button>
+
+          {/* V1.6 Dark | Light Basemap Toggle */}
+          <div
+            role="group"
+            aria-label="Basemap theme"
+            className="inline-flex items-center rounded border border-[#1E3A5F] bg-[#050C16] p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={basemapTheme === 'dark'}
+              onClick={() => setBasemapTheme('dark')}
+              className={`px-1.5 py-0.5 rounded transition-colors ${
+                basemapTheme === 'dark'
+                  ? 'bg-[#0D233D] text-white border border-[#38BDF8]/60'
+                  : 'text-slate-300 hover:text-white border border-transparent'
+              }`}
+            >
+              Dark
+            </button>
+            <button
+              type="button"
+              aria-pressed={basemapTheme === 'light'}
+              onClick={() => setBasemapTheme('light')}
+              className={`px-1.5 py-0.5 rounded transition-colors ${
+                basemapTheme === 'light'
+                  ? 'bg-[#0D233D] text-white border border-[#38BDF8]/60'
+                  : 'text-slate-300 hover:text-white border border-transparent'
+              }`}
+            >
+              Light
+            </button>
+          </div>
+
+          {/* Real map | Schematic */}
           <div
             role="group"
             aria-label="Map renderer mode"
-            className={`${styles.mono} inline-flex items-center rounded-md border border-[#1E3A5F] bg-[#050C16] p-0.5 text-[10.5px]`}
+            className="inline-flex items-center rounded border border-[#1E3A5F] bg-[#050C16] p-0.5"
           >
             <button
               type="button"
               aria-pressed={mapMode === 'real'}
               onClick={() => onChangeMapMode('real')}
-              className={`px-2 py-0.5 rounded transition-colors ${
+              className={`px-1.5 py-0.5 rounded transition-colors ${
                 mapMode === 'real' ? 'bg-[#0D233D] text-white border border-[#14B8A6]/60' : 'text-slate-300 hover:text-white border border-transparent'
               }`}
             >
@@ -898,7 +1135,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
               type="button"
               aria-pressed={mapMode === 'schematic'}
               onClick={() => onChangeMapMode('schematic')}
-              className={`px-2 py-0.5 rounded transition-colors ${
+              className={`px-1.5 py-0.5 rounded transition-colors ${
                 mapMode === 'schematic' ? 'bg-[#0D233D] text-white border border-[#14B8A6]/60' : 'text-slate-300 hover:text-white border border-transparent'
               }`}
             >
@@ -909,7 +1146,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
           <button
             type="button"
             onClick={onToggleCityView}
-            className={`${styles.mono} px-2.5 py-1 rounded-md text-[11px] border transition-colors ${
+            className={`px-2 py-0.5 rounded border transition-colors ${
               cityView
                 ? 'bg-[#0D233D] border-[#38BDF8] text-[#38BDF8]'
                 : 'bg-[#050C16] border-[#1A3352] text-slate-300 hover:border-[#38BDF8]/50'
@@ -921,8 +1158,8 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
       </div>
 
       {/* Map Host Canvas */}
-      <div className="relative flex-1 min-h-0 w-full overflow-hidden rounded-lg bg-[#f1f5f9] border border-[#12243B]">
-        <div ref={containerRef} className={styles.leafletHost} />
+      <div className="relative flex-1 min-h-0 w-full overflow-hidden rounded-lg border border-[#12243B]">
+        <div ref={containerRef} className={hostClasses} />
 
         {/* Privacy comparison overlay */}
         {privacyView && (
@@ -1061,59 +1298,38 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
         )}
       </div>
 
-      {/* Separated Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1.5 text-[10.5px] text-slate-300 shrink-0">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <div className="flex items-center gap-2.5">
-            <span className={`${styles.mono} text-[10px] uppercase text-slate-400`}>Lanes:</span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#14B8A6]" /> Energy
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" /> Industrial
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" /> Civic
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#A855F7]" /> Hub
-            </span>
-          </div>
-
-          <span className="text-slate-600 hidden sm:inline">|</span>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className={`${styles.mono} text-[10px] uppercase text-slate-400`}>Packets:</span>
-            <span className="inline-flex items-center gap-1">
-              <svg width="14" height="8" aria-hidden="true">
-                <line x1="1" y1="4" x2="13" y2="4" stroke="#94A3B8" strokeWidth="2" strokeDasharray="2 2" />
-              </svg>
-              Raw local
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <svg width="14" height="8" aria-hidden="true">
-                <line x1="1" y1="4" x2="13" y2="4" stroke="#A855F7" strokeWidth="2" />
-              </svg>
-              Masked Δ
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <svg width="14" height="10" aria-hidden="true">
-                <polyline points="2,2 6,5 2,8" fill="none" stroke="#14B8A6" strokeWidth="1.6" />
-                <polyline points="7,2 11,5 7,8" fill="none" stroke="#14B8A6" strokeWidth="1.6" />
-              </svg>
-              Global
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <svg width="10" height="10" aria-hidden="true">
-                <circle cx="5" cy="5" r="3.5" fill="#F59E0B" />
-              </svg>
-              Actuator
-            </span>
-          </div>
+      {/* Compact Single-Line Legend */}
+      <div className="flex items-center justify-between gap-3 pt-1.5 text-[10.5px] text-slate-200 shrink-0 whitespace-nowrap overflow-x-auto">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#14B8A6]" /> Energy
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" /> Industrial
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" /> Civic
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#A855F7]" /> Hub
+          </span>
+          <span className="text-slate-600">|</span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-3 border-t-2 border-dotted border-slate-400" /> Raw
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-3 border-t-2 border-[#A855F7]" /> Masked Δ
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-3 border-t-2 border-dashed border-[#14B8A6]" /> Global
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" /> Actuator
+          </span>
         </div>
 
-        <span className={`${styles.mono} text-[10px] text-slate-400`}>
-          Amravati highlighted · Major centres only · Telemetry simulated
+        <span className={`${styles.mono} text-[10px] text-slate-300 shrink-0`}>
+          All telemetry simulated
         </span>
       </div>
     </div>
