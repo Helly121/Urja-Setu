@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { geoArea, geoDistance, geoGraticule, geoMercator, geoPath } from 'd3-geo';
-import { X } from 'lucide-react';
+import { Check, Lock, X } from 'lucide-react';
+import type { AuthSession, PlatformDecision } from '../../types/platform';
+import { canApproveOrExecuteDecision } from '../../services/rbac';
 import type { EnclaveRuntimeRow, CycleState } from './useAmravatiData';
 import { AMRAVATI_TOWNS, type ScenarioSpec } from './amravatiSites';
 import styles from './Amravati.module.css';
@@ -87,9 +89,14 @@ interface AmravatiMapProps {
   sites: EnclaveRuntimeRow[];
   scenario: ScenarioSpec;
   cycle: CycleState;
+  session: AuthSession;
+  activeScenarioDecision: PlatformDecision | null;
+  onApproveCycleDecision: () => void;
+  onRejectCycleDecision: () => void;
   cityView: boolean;
   onToggleCityView: () => void;
   networkCut: boolean;
+  draining: boolean;
   privacyView: boolean;
   prefersReducedMotion: boolean;
   selectedSiteId: string | null;
@@ -109,9 +116,14 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
   sites,
   scenario,
   cycle,
+  session,
+  activeScenarioDecision,
+  onApproveCycleDecision,
+  onRejectCycleDecision,
   cityView,
   onToggleCityView,
   networkCut,
+  draining,
   privacyView,
   prefersReducedMotion,
   selectedSiteId,
@@ -217,8 +229,22 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
   }, [projection, cityView]);
 
   const hubRow = projectedSites.find((s) => s.site.lane === 'hub') ?? projectedSites[0];
+  const targetRow = projectedSites.find((s) => s.site.id === scenario.targetSiteId) ?? null;
   const selectedRow = projectedSites.find((s) => s.site.id === selectedSiteId) ?? null;
   const animatePackets = !networkCut && !prefersReducedMotion;
+  const canApprove = canApproveOrExecuteDecision(session, scenario.vertical, scenario.targetSiteId);
+
+  // C1 anchored card position next to affected node at Step 5
+  const decisionCardPos = useMemo(() => {
+    if (!targetRow) return { left: 16, top: 16 };
+    const cardW = 268;
+    const cardH = 185;
+    const placeRight = targetRow.x + 22 + cardW <= svgSize.width - 8;
+    const rawLeft = placeRight ? targetRow.x + 18 : targetRow.x - cardW - 18;
+    const left = Math.max(10, Math.min(svgSize.width - cardW - 10, rawLeft));
+    const top = Math.max(10, Math.min(svgSize.height - cardH - 10, targetRow.y - 54));
+    return { left, top };
+  }, [targetRow, svgSize]);
 
   return (
     <div className="relative h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-2.5 flex flex-col overflow-hidden">
@@ -231,6 +257,11 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
           <span className={`${styles.mono} text-slate-400`}>
             {cityView ? '20.90–20.98°N · 77.69–77.81°E' : 'District Enclaves (16 Nodes)'}
           </span>
+          {(networkCut || draining) && (
+            <span className={`${styles.mono} px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] text-amber-300`}>
+              {networkCut ? 'Uplink cut · Local buffering active (Sim)' : 'Replaying buffered queue -> 0'}
+            </span>
+          )}
         </div>
 
         <button
@@ -260,10 +291,8 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
             <path d={graticulePath} fill="none" stroke="#12263F" strokeWidth="0.7" />
           )}
 
-          {/* District Polygon */}
           <path d={districtPath} fill="#081526" stroke="#1E3A5F" strokeWidth="1.5" />
 
-          {/* Muted District Town Labels */}
           {projectedTowns.map((town) => (
             <text
               key={`town-${town.name}`}
@@ -280,7 +309,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
             </text>
           ))}
 
-          {/* Straight Node-to-Hub Links + Encoded Packet Styles (B4) */}
+          {/* Node-to-Hub Links + Encoded Packet Styles */}
           {projectedSites
             .filter((r) => r.site.lane !== 'hub')
             .map((r) => {
@@ -298,13 +327,11 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
               const rawStopX = r.x + ux * Math.min(20, dist * 0.25);
               const rawStopY = r.y + uy * Math.min(20, dist * 0.25);
 
-              // Midpoint chevron position for Global model (teal chevrons hub -> node)
               const chevX = hubRow.x - ux * (dist * 0.45);
               const chevY = hubRow.y - uy * (dist * 0.45);
 
               return (
                 <g key={`link-${r.site.id}`}>
-                  {/* Passive Uplink */}
                   <line
                     x1={r.x}
                     y1={r.y}
@@ -313,11 +340,11 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                     stroke={networkCut ? '#334155' : '#1A314D'}
                     strokeWidth={isScenarioTarget ? 1.4 : 0.85}
                     strokeDasharray={networkCut ? '4 4' : undefined}
-                    opacity={networkCut ? 0.45 : 0.72}
+                    opacity={networkCut ? 0.42 : 0.72}
                   />
 
-                  {/* B4 Packet 1: Raw local telemetry = short dotted gray stopping inside enclave */}
-                  {(privacyView || cycle.step === 1 || cycle.step === 2) && (
+                  {/* Raw local telemetry (short dotted gray stopping inside enclave) */}
+                  {(privacyView || cycle.step === 1 || cycle.step === 2 || networkCut) && !r.peerOffline && (
                     <line
                       x1={r.x}
                       y1={r.y}
@@ -329,7 +356,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                     />
                   )}
 
-                  {/* Privacy Trust Boundary ring */}
                   {privacyView && (
                     <circle
                       cx={r.x}
@@ -343,7 +369,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                     />
                   )}
 
-                  {/* B4 Packet 2: Masked update = solid purple line node -> hub */}
+                  {/* Masked update = solid purple line node -> hub */}
                   {isMaskedStep && !networkCut && (
                     <>
                       <line
@@ -366,7 +392,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                     </>
                   )}
 
-                  {/* B4 Packet 3: Global model = teal chevrons hub -> node */}
+                  {/* Global model = teal chevrons hub -> node */}
                   {isGlobalBroadcast && !networkCut && (
                     <g transform={`translate(${chevX}, ${chevY}) rotate(${angleDeg})`}>
                       <polyline
@@ -389,7 +415,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                     </g>
                   )}
 
-                  {/* B4 Packet 4: Actuator command = amber pulse hub -> target node */}
+                  {/* Actuator command = amber pulse hub -> target node */}
                   {isActuatorStep && !networkCut && (
                     <>
                       <line
@@ -399,12 +425,12 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                         y2={r.y}
                         stroke="#F59E0B"
                         strokeWidth="2.4"
-                        opacity="0.75"
+                        opacity="0.8"
                       />
                       {animatePackets && (
                         <circle r={4.5} fill="#F59E0B" stroke="#FEF3C7" strokeWidth="1.2">
                           <animateMotion
-                            dur="1.1s"
+                            dur="1.05s"
                             repeatCount="indefinite"
                             path={`M${hubRow.x},${hubRow.y} L${r.x},${r.y}`}
                           />
@@ -419,11 +445,12 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
           {/* Sites / Nodes */}
           {projectedSites.map((r) => {
             const isHub = r.site.lane === 'hub';
-            const isOffline = r.status === 'offline_buffered';
-            const baseColor = isOffline ? '#64748B' : LANE_COLORS[r.site.lane];
+            const isScenarioTarget = r.site.id === scenario.targetSiteId;
+            // C3: Peer node goes full gray offline; active target keeps detecting locally even on network cut
+            const renderGrayOffline = r.peerOffline || (r.status === 'offline_buffered' && !isScenarioTarget);
+            const baseColor = renderGrayOffline ? '#64748B' : LANE_COLORS[r.site.lane];
             const isSelected = selectedSiteId === r.site.id;
             const isHovered = hoveredId === r.site.id;
-            const isScenarioTarget = r.site.id === scenario.targetSiteId;
             const radius = isHub ? 10 : isScenarioTarget ? 8 : 6.5;
 
             return (
@@ -459,7 +486,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                   strokeWidth="1.8"
                 />
 
-                {isOffline && (
+                {renderGrayOffline && (
                   <line
                     x1={r.x - (radius + 1)}
                     y1={r.y - (radius + 1)}
@@ -470,7 +497,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                   />
                 )}
 
-                {networkCut && r.bufferDepth > 0 && !isHub && (
+                {(networkCut || draining) && r.bufferDepth > 0 && !isHub && (
                   <text
                     x={r.x + radius + 4}
                     y={r.y - radius + 2}
@@ -565,8 +592,75 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
           </div>
         )}
 
+        {/* C1 Anchored Decision Card on the Map at Step 5 (Decide) */}
+        {cycle.step === 5 && targetRow && (
+          <div
+            data-testid="map-decision-card"
+            style={{ left: decisionCardPos.left, top: decisionCardPos.top, width: 268 }}
+            className="absolute rounded-lg border border-[#F59E0B]/70 bg-[#050C16]/95 p-2.5 shadow-2xl space-y-1.5 z-20"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className={`${styles.mono} text-[10px] uppercase font-bold text-[#F59E0B]`}>
+                Decision · {targetRow.site.displayId}
+              </span>
+              <span className={`${styles.mono} text-[10px] text-slate-300`}>
+                {(scenario.confidence * 100).toFixed(1)}% conf
+              </span>
+            </div>
+            <div className="text-xs font-semibold text-white leading-snug">{scenario.decisionTitle}</div>
+            <div className={`${styles.mono} text-[10px] text-slate-300 truncate`}>
+              {scenario.topFeatures.slice(0, 2).join(' · ')}
+            </div>
+            <div className="text-[11px] text-[#14B8A6] leading-snug">{scenario.expectedBenefit}</div>
+
+            {activeScenarioDecision?.status === 'rejected' ? (
+              <div className={`${styles.mono} text-[11px] text-amber-300 pt-1`}>
+                Rejected by {session.role}
+              </div>
+            ) : canApprove ? (
+              <div className="flex items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={onApproveCycleDecision}
+                  className={`${styles.mono} flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded bg-[#14B8A6] hover:bg-teal-400 text-black text-[11px] font-bold`}
+                >
+                  <Check className="w-3 h-3" /> Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={onRejectCycleDecision}
+                  className={`${styles.mono} inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded border border-[#1E3A5F] hover:border-slate-400 text-slate-200 text-[11px]`}
+                >
+                  <X className="w-3 h-3" /> Reject
+                </button>
+              </div>
+            ) : (
+              <div className={`${styles.mono} inline-flex items-center gap-1 text-[10px] text-slate-400 pt-1`}>
+                <Lock className="w-3 h-3" /> Role {session.role} cannot approve
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* C1 Step 6 On-Map Metric Effect Callout */}
+        {cycle.step === 6 && cycle.actedInCycle && targetRow && (
+          <div
+            style={{
+              left: Math.max(10, Math.min(svgSize.width - 235, targetRow.x + 14)),
+              top: Math.max(10, Math.min(svgSize.height - 60, targetRow.y - 42)),
+            }}
+            className="absolute rounded-md border border-[#14B8A6]/70 bg-[#050C16]/95 px-2.5 py-1.5 shadow-lg text-[11px] z-20 pointer-events-none"
+          >
+            <div className={`${styles.mono} text-[10px] text-[#F59E0B] font-semibold`}>
+              {scenario.actionCommand} applied · {targetRow.site.displayId}
+            </div>
+            <div className={`${styles.mono} text-[#14B8A6] font-bold`}>{targetRow.liveMetricValue}</div>
+          </div>
+        )}
+
+        {/* Click Node Side Popover */}
         {selectedRow && (
-          <div className={`${styles.mono} absolute top-2 right-2 w-64 rounded-lg border border-[#1E3A5F] bg-[#050C16]/95 p-3 shadow-xl text-xs space-y-1.5 z-20`}>
+          <div className={`${styles.mono} absolute top-2 right-2 w-64 rounded-lg border border-[#1E3A5F] bg-[#050C16]/95 p-3 shadow-xl text-xs space-y-1.5 z-30`}>
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-bold text-white">{selectedRow.site.displayId}</div>
@@ -582,6 +676,10 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
               </button>
             </div>
             <div className="pt-1 border-t border-[#14253B] space-y-1 text-[11px]">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400">Telemetry</span>
+                <span className="text-white text-right truncate max-w-[145px]">{selectedRow.liveMetricValue}</span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Status</span>
                 <span className={selectedRow.status === 'offline_buffered' ? 'text-amber-300' : 'text-teal-300'}>
@@ -609,7 +707,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
         )}
       </div>
 
-      {/* B4 Separated Legend: Lanes (Color Only) + Packets (Style & Shape) */}
+      {/* Separated Legend: Lanes (Color Only) + Packets (Style & Shape) */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1.5 text-[10.5px] text-slate-300 shrink-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div className="flex items-center gap-2.5">

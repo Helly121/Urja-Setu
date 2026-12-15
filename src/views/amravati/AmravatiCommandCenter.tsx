@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Play, Pause, SkipForward, RotateCcw, WifiOff, Shield } from 'lucide-react';
 import type { AuthSession } from '../../types/platform';
 import type { AmravatiSection } from '../../constants/navigation';
@@ -24,6 +24,14 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
 }) => {
   const data = useAmravatiData(session, initialSection ?? null, onReplayDetected);
   const [secAggOn, setSecAggOn] = useState<boolean>(true);
+  const eventLogRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = eventLogRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [data.eventLog.length]);
 
   return (
     <div className={`${styles.amravatiRoot} h-full overflow-hidden flex flex-col gap-2 p-2.5 bg-[#050B14] text-slate-100`}>
@@ -189,24 +197,68 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
           sites={data.sitesWithRuntime}
           scenario={data.scenario}
           cycle={data.cycle}
+          session={session}
+          activeScenarioDecision={data.activeScenarioDecision}
+          onApproveCycleDecision={() => void data.approveAndAct()}
+          onRejectCycleDecision={() => void data.rejectCycleDecision()}
           cityView={data.cityView}
           onToggleCityView={() => data.setCityView(!data.cityView)}
           networkCut={data.networkCut}
+          draining={data.draining}
           privacyView={data.privacyView}
           prefersReducedMotion={data.prefersReducedMotion}
           selectedSiteId={data.selectedSiteId}
           onSelectSite={data.setSelectedSiteId}
         />
 
-        <CycleStepper
-          cycle={data.cycle}
-          scenario={data.scenario}
-          stepMeta={data.stepMeta}
-          session={session}
-          kpis={data.kpis}
-          onApproveAndAct={() => void data.approveAndAct()}
-          onRestart={data.restart}
-        />
+        {/* Right 38% Column: Cycle Card + Slim Timestamped Event Feed (C2) */}
+        <div className="flex flex-col gap-2 min-h-0 h-full">
+          <div className="flex-1 min-h-0">
+            <CycleStepper
+              cycle={data.cycle}
+              scenario={data.scenario}
+              stepMeta={data.stepMeta}
+              session={session}
+              kpis={data.kpis}
+              onApproveAndAct={() => void data.approveAndAct()}
+              onRestart={data.restart}
+            />
+          </div>
+
+          <div
+            aria-label="Live cycle event log"
+            className="shrink-0 h-[126px] rounded-xl border border-[#162C4A] bg-[#07111F] p-2.5 flex flex-col overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#12243B] shrink-0">
+              <span className="text-[11px] font-semibold text-slate-200">Cycle Event Feed</span>
+              <span className={`${styles.mono} text-[10px] text-slate-400`}>
+                Latest {Math.min(8, data.eventLog.length)} events (Simulated)
+              </span>
+            </div>
+            <div
+              ref={eventLogRef}
+              className={`${styles.mono} flex-1 min-h-0 overflow-y-auto pt-1 space-y-0.5 text-[10.5px] leading-snug`}
+            >
+              {data.eventLog.slice(-16).map((item) => {
+                const toneClass =
+                  item.tone === 'alert'
+                    ? 'text-amber-300'
+                    : item.tone === 'privacy'
+                      ? 'text-[#D8B4FE]'
+                      : item.tone === 'action'
+                        ? 'text-[#14B8A6]'
+                        : 'text-slate-300';
+                return (
+                  <div key={item.id} className="flex items-baseline gap-1.5 whitespace-nowrap overflow-hidden">
+                    <span className="text-slate-500 shrink-0">{item.ts}</span>
+                    <span className="text-white font-semibold shrink-0">{item.siteDisplayId}</span>
+                    <span className={`${toneClass} truncate`}>{item.message}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Collapsible Bottom Drawer (collapsed to single tab bar by default) */}

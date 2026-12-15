@@ -112,14 +112,39 @@ export function cycleReducer(state: CycleState, action: CycleAction): CycleState
 export interface EnclaveRuntimeRow {
   site: AmravatiSite;
   status: 'online' | 'offline_buffered';
+  peerOffline: boolean;
   alertActive: boolean;
   lastScore: number;
+  liveMetricValue: string;
   latencyP95Ms: number;
   cpuPercent: number;
   memoryMb: number;
   bufferDepth: number;
   modelVersion: string;
 }
+
+export interface CycleEventLogItem {
+  id: string;
+  key: string;
+  ts: string;
+  siteDisplayId: string;
+  message: string;
+  tone: 'info' | 'alert' | 'privacy' | 'action';
+}
+
+function nowHms(): string {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+const PEER_OFFLINE_BY_VERTICAL: Record<Vertical, string> = {
+  energy: 'AMR-ACH',
+  industrial: 'IND-AMR-COLD02',
+  civic: 'JNC-JAISTAMBH',
+};
 
 export function useAmravatiData(
   session: AuthSession,
@@ -150,6 +175,25 @@ export function useAmravatiData(
   const [bufferBySite, setBufferBySite] = useState<Record<string, number>>({});
   const [localAlertsCount, setLocalAlertsCount] = useState<Record<string, number>>({});
   const [draining, setDraining] = useState<boolean>(false);
+  const [eventLog, setEventLog] = useState<CycleEventLogItem[]>([]);
+
+  const pushLog = useCallback(
+    (key: string, siteDisplayId: string, message: string, tone: CycleEventLogItem['tone']) => {
+      setEventLog((prev) => {
+        if (prev.some((item) => item.key === key)) return prev;
+        const next: CycleEventLogItem = {
+          id: `${key}-${prev.length}`,
+          key,
+          ts: nowHms(),
+          siteDisplayId,
+          message,
+          tone,
+        };
+        return [...prev.slice(-39), next];
+      });
+    },
+    [],
+  );
 
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -255,18 +299,104 @@ export function useAmravatiData(
     return () => clearInterval(timer);
   }, [networkCut, cycle.scenarioId]);
 
+  const scenario = SCENARIOS[cycle.scenarioId];
+  const stepMeta = CYCLE_STEPS[cycle.step - 1];
+
+  // C2: Record cycle step transitions into timestamped event log
+  useEffect(() => {
+    const kBase = `${cycle.scenarioId}-v${cycle.modelMinorVersion}`;
+    switch (cycle.step) {
+      case 1:
+        pushLog(
+          `${kBase}-s1`,
+          scenario.targetDisplayId,
+          `local window ingested (${scenario.targetDisplayDeviceId}) | 0 B raw sent`,
+          'info',
+        );
+        break;
+      case 2:
+        pushLog(
+          `${kBase}-s2`,
+          scenario.targetDisplayId,
+          `anomaly score ${scenario.detectScore.toFixed(2)} | local alert fired (${scenario.detectLatencyMs} ms)`,
+          'alert',
+        );
+        break;
+      case 3:
+        pushLog(
+          `${kBase}-s3`,
+          scenario.targetDisplayId,
+          `clipped + X25519 masked Δ sent | ε=${cycle.epsilonSpent.toFixed(2)} | 0 B raw`,
+          'privacy',
+        );
+        break;
+      case 4:
+        pushLog(
+          `${kBase}-s4`,
+          'AMR-HUB',
+          `DP aggregate complete (σ=0.5) | global model v1.${cycle.modelMinorVersion} pushed`,
+          'privacy',
+        );
+        break;
+      case 5:
+        pushLog(
+          `${kBase}-s5`,
+          scenario.targetDisplayId,
+          `decision ${scenario.decisionId} proposed (${(scenario.confidence * 100).toFixed(0)}% conf)`,
+          'action',
+        );
+        break;
+      case 6:
+        pushLog(
+          `${kBase}-s6-${cycle.actedInCycle ? 'done' : 'wait'}`,
+          scenario.targetDisplayId,
+          cycle.actedInCycle
+            ? `actuator ${scenario.actionCommand} executed -> ${scenario.afterActionMetricValue}`
+            : `awaiting operator approval for ${scenario.actionCommand}`,
+          'action',
+        );
+        break;
+      case 7:
+        pushLog(
+          `${kBase}-s7`,
+          'AMR-HUB',
+          `KPIs updated | downtime -${kpis.downtime_avoided_min}m | delay -${kpis.delay_reduction_pct}%`,
+          'info',
+        );
+        break;
+    }
+  }, [
+    cycle.scenarioId,
+    cycle.step,
+    cycle.actedInCycle,
+    cycle.modelMinorVersion,
+    cycle.epsilonSpent,
+    scenario,
+    kpis.downtime_avoided_min,
+    kpis.delay_reduction_pct,
+    pushLog,
+  ]);
+
+  const drainTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const toggleNetworkCut = useCallback(async () => {
     const nextCut = !networkCut;
     setNetworkCut(nextCut);
     const res = await toggleNodePartitionApi('*', nextCut);
     if (res.isReplayMode) markReplay();
 
+    if (drainTimerRef.current) {
+      clearInterval(drainTimerRef.current);
+      drainTimerRef.current = null;
+    }
+
     if (nextCut) {
       const spec = SCENARIOS[cycle.scenarioId];
+      setDraining(false);
       setBufferBySite((prev) => {
         const seeded = { ...prev };
         for (const s of AMRAVATI_SITES) {
-          if (s.lane !== 'hub') seeded[s.id] = (seeded[s.id] ?? 0) + 1;
+          if (s.lane !== 'hub') seeded[s.id] = (seeded[s.id] ?? 0) + (s.id === spec.targetSiteId ? 2 : 1);
         }
         return seeded;
       });
@@ -274,70 +404,126 @@ export function useAmravatiData(
         ...prev,
         [spec.targetSiteId]: (prev[spec.targetSiteId] ?? 0) + 1,
       }));
-    } else {
-      // Drain buffers smoothly on reconnect
-      setDraining(true);
-      setTimeout(() => {
-        setBufferBySite({});
-        setDraining(false);
-      }, 650);
-    }
-  }, [networkCut, cycle.scenarioId, markReplay]);
-
-  const scenario = SCENARIOS[cycle.scenarioId];
-  const stepMeta = CYCLE_STEPS[cycle.step - 1];
-
-  const handleApproveCycleDecision = useCallback(async () => {
-    const targetDec =
-      decisions.find((d) => d.vertical === scenario.vertical && d.status === 'proposed') ??
-      decisions.find((d) => d.decision_id === scenario.decisionId) ??
-      decisions[0];
-
-    if (targetDec) {
-      const res = await approveDecisionApi(session, targetDec.decision_id, true);
-      if (res.isReplayMode) markReplay();
-      setDecisions((prev) =>
-        prev.map((d) => (d.decision_id === targetDec.decision_id ? res.data : d)),
+      pushLog(
+        `net-cut-${Date.now()}`,
+        spec.targetDisplayId,
+        'uplink cut (simulated) | local detection active, SQLite store-and-forward buffering',
+        'alert',
       );
+    } else {
+      // C3: Drain queued buffers smoothly step-by-step on reconnect so user sees replay
+      setDraining(true);
+      pushLog(
+        `net-restore-${Date.now()}`,
+        'AMR-HUB',
+        'uplink restored | replaying buffered derived outputs with idempotency keys',
+        'info',
+      );
+      drainTimerRef.current = setInterval(() => {
+        setBufferBySite((prev) => {
+          const next: Record<string, number> = {};
+          let remaining = 0;
+          for (const [k, v] of Object.entries(prev)) {
+            const reduced = v <= 1 ? 0 : Math.floor(v / 2);
+            if (reduced > 0) {
+              next[k] = reduced;
+              remaining += reduced;
+            }
+          }
+          if (remaining === 0 && drainTimerRef.current) {
+            clearInterval(drainTimerRef.current);
+            drainTimerRef.current = null;
+            setDraining(false);
+          }
+          return next;
+        });
+      }, 240);
     }
+  }, [networkCut, cycle.scenarioId, markReplay, pushLog]);
 
-    setCycle((prev) => cycleReducer(prev, { type: 'APPROVE_AND_ACT' }));
-    setKpis((prev) => ({
-      ...prev,
-      decisions_executed: prev.decisions_executed + 1,
-      actuator_commands_dispatched: prev.actuator_commands_dispatched + 1,
-      downtime_avoided_min: Number(
-        (prev.downtime_avoided_min + scenario.kpiDelta.downtimeAvoidedMin).toFixed(1),
-      ),
-      delay_reduction_pct:
-        scenario.kpiDelta.delayReductionPct > 0
-          ? Number(((prev.delay_reduction_pct + scenario.kpiDelta.delayReductionPct) / 2).toFixed(2))
-          : prev.delay_reduction_pct,
-      energy_saved_kwh: Number(
-        (prev.energy_saved_kwh + scenario.kpiDelta.energySavedKwh).toFixed(1),
-      ),
-      raw_bytes_not_transmitted: prev.raw_bytes_not_transmitted + 9120,
-    }));
-  }, [decisions, scenario, session, markReplay]);
+  useEffect(() => {
+    return () => {
+      if (drainTimerRef.current) clearInterval(drainTimerRef.current);
+    };
+  }, []);
 
+  const activeScenarioDecision = useMemo(
+    () =>
+      decisions.find((d) => d.decision_id === scenario.decisionId) ??
+      decisions.find((d) => d.vertical === scenario.vertical && d.status === 'proposed') ??
+      decisions[0] ??
+      null,
+    [decisions, scenario.decisionId, scenario.vertical],
+  );
+
+  // C1 Unified decision approve/reject handler shared across Map card, Cycle card, and Decisions tab
   const handleDecisionAction = useCallback(
     async (decisionId: string, action: 'approve' | 'reject') => {
+      const targetDec = decisions.find((d) => d.decision_id === decisionId);
       const res =
         action === 'approve'
           ? await approveDecisionApi(session, decisionId, true)
           : await rejectDecisionApi(session, decisionId);
       if (res.isReplayMode) markReplay();
       setDecisions((prev) => prev.map((d) => (d.decision_id === decisionId ? res.data : d)));
+
+      const matchesScenario =
+        decisionId === scenario.decisionId || targetDec?.vertical === scenario.vertical;
+
+      if (action === 'approve' && matchesScenario) {
+        setCycle((prev) => cycleReducer(prev, { type: 'APPROVE_AND_ACT' }));
+        setKpis((prev) => ({
+          ...prev,
+          decisions_executed: prev.decisions_executed + 1,
+          actuator_commands_dispatched: prev.actuator_commands_dispatched + 1,
+          downtime_avoided_min: Number(
+            (prev.downtime_avoided_min + scenario.kpiDelta.downtimeAvoidedMin).toFixed(1),
+          ),
+          delay_reduction_pct:
+            scenario.kpiDelta.delayReductionPct > 0
+              ? Number(((prev.delay_reduction_pct + scenario.kpiDelta.delayReductionPct) / 2).toFixed(2))
+              : prev.delay_reduction_pct,
+          energy_saved_kwh: Number(
+            (prev.energy_saved_kwh + scenario.kpiDelta.energySavedKwh).toFixed(1),
+          ),
+          raw_bytes_not_transmitted: prev.raw_bytes_not_transmitted + 9120,
+        }));
+        pushLog(
+          `dec-approve-${decisionId}-${Date.now()}`,
+          scenario.targetDisplayId,
+          `approved ${decisionId} -> dispatched ${scenario.actionCommand}`,
+          'action',
+        );
+      } else if (action === 'reject') {
+        pushLog(
+          `dec-reject-${decisionId}-${Date.now()}`,
+          scenario.targetDisplayId,
+          `decision ${decisionId} rejected by ${session.role}`,
+          'info',
+        );
+      }
     },
-    [session, markReplay],
+    [decisions, session, markReplay, scenario, pushLog],
   );
+
+  const handleApproveCycleDecision = useCallback(async () => {
+    if (!activeScenarioDecision) return;
+    await handleDecisionAction(activeScenarioDecision.decision_id, 'approve');
+  }, [activeScenarioDecision, handleDecisionAction]);
+
+  const handleRejectCycleDecision = useCallback(async () => {
+    if (!activeScenarioDecision) return;
+    await handleDecisionAction(activeScenarioDecision.decision_id, 'reject');
+  }, [activeScenarioDecision, handleDecisionAction]);
 
   // Merge live heartbeats + cycle state + networkCut buffer into unified site rows
   const sitesWithRuntime: EnclaveRuntimeRow[] = useMemo(() => {
     const hbById = new Map(fleetHeartbeats.map((h) => [h.node_id, h]));
+    const peerOfflineId = PEER_OFFLINE_BY_VERTICAL[scenario.vertical];
     return AMRAVATI_SITES.map((site) => {
       const hb = hbById.get(site.id);
       const isTarget = site.id === scenario.targetSiteId;
+      const peerOffline = networkCut && site.id === peerOfflineId;
       const alertActive =
         isTarget && !cycle.actedInCycle && (cycle.step >= 2 || (networkCut && (localAlertsCount[site.id] ?? 0) > 0));
       const bumpedVersion =
@@ -349,12 +535,25 @@ export function useAmravatiData(
       const lastScore = alertActive ? scenario.detectScore : cycle.actedInCycle && isTarget ? 0.14 : site.baselineScore;
       const status: 'online' | 'offline_buffered' =
         site.lane === 'hub' ? 'online' : networkCut ? 'offline_buffered' : hb?.status ?? 'online';
+      const liveMetricValue = isTarget
+        ? cycle.actedInCycle
+          ? scenario.afterActionMetricValue
+          : cycle.step >= 2
+            ? scenario.vertical === 'energy'
+              ? '0.85 kW (-78% night bypass)'
+              : scenario.vertical === 'industrial'
+                ? '6.42 mm/s · 89.5°C · 1468 RPM'
+                : '28.4 veh · 14.2 km/h (Congested)'
+            : site.baselineMetricValue
+        : site.baselineMetricValue;
 
       return {
         site,
         status,
+        peerOffline,
         alertActive,
         lastScore,
+        liveMetricValue,
         latencyP95Ms: hb?.inference_latency_p95_ms ?? site.latencyP95Ms,
         cpuPercent: hb?.cpu_percent ?? site.cpuPercent,
         memoryMb: hb?.memory_mb ?? site.memoryMb,
@@ -410,17 +609,27 @@ export function useAmravatiData(
     prefersReducedMotion,
     sitesWithRuntime,
     decisions,
+    activeScenarioDecision,
+    eventLog,
     kpis,
     kpiStrip,
     ledgers: liveLedgers,
     auditIntegrity,
     attackResults: ATTACK_RESULTS,
-    selectScenario: (scenarioId: ScenarioId) => setCycle((s) => cycleReducer(s, { type: 'SELECT_SCENARIO', scenarioId })),
-    play: () => setCycle((s) => cycleReducer(s, { type: 'SET_PLAYING', isPlaying: true })),
+    selectScenario: (scenarioId: ScenarioId) => {
+      // C4: Civic auto-zooms to City view; other scenarios return to District view
+      setCityView(scenarioId === 'civic_congestion');
+      setCycle((s) => cycleReducer(s, { type: 'SELECT_SCENARIO', scenarioId }));
+    },
+    play: () => {
+      if (cycle.scenarioId === 'civic_congestion') setCityView(true);
+      setCycle((s) => cycleReducer(s, { type: 'SET_PLAYING', isPlaying: true }));
+    },
     pause: () => setCycle((s) => cycleReducer(s, { type: 'SET_PLAYING', isPlaying: false })),
     nextStep: () => setCycle((s) => cycleReducer(s, { type: 'NEXT_STEP' })),
     restart: () => setCycle((s) => cycleReducer(s, { type: 'RESTART' })),
     approveAndAct: handleApproveCycleDecision,
+    rejectCycleDecision: handleRejectCycleDecision,
     handleDecisionAction,
   };
 }

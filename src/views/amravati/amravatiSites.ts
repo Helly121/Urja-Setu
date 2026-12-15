@@ -458,6 +458,7 @@ export interface ScenarioSpec {
   topFeatures: string[];
   expectedBenefit: string;
   afterActionText: string;
+  afterActionMetricValue: string;
   evidence24h: ScenarioEvidence24h;
   kpiDelta: {
     downtimeAvoidedMin: number;
@@ -490,6 +491,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     topFeatures: ['night_to_day_ratio (0.62)', 'peak_drop_delta (0.24)', 'zero_fraction (0.14)'],
     expectedBenefit: 'Opens forensic inspection CASE-AMR-SUB01 and saves 18.0 kWh non-technical loss.',
     afterActionText: 'Feeder path flagged & isolated; AMR-SUB-01 load stabilized at 0.00 kW and theft case logged.',
+    afterActionMetricValue: 'Isolated · 0.00 kW (Bypass cut)',
     evidence24h: {
       metricTitle: '24h Feeder Load (kW) — Baseline vs Bypassed Meter',
       unit: 'kW',
@@ -527,6 +529,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     topFeatures: ['vibration_kurtosis (0.48)', 'rul_hours_drop (0.34)', 'temp_rise (0.18)'],
     expectedBenefit: 'Prevents ~95 min unplanned spinning-line downtime and saves 18.0 kWh wasted friction draw.',
     afterActionText: 'Actuator stopped AMR-IND-01 safely: 1468 RPM -> 0 RPM, vib RMS -> 0.02 mm/s, wear paused.',
+    afterActionMetricValue: '0 RPM · 0.02 mm/s (Safed)',
     evidence24h: {
       metricTitle: '24h Vibration RMS (mm/s) — Healthy vs Bearing Wear',
       unit: 'mm/s',
@@ -564,6 +567,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     topFeatures: ['queue_length (0.68)', 'speed_drop (0.32)'],
     expectedBenefit: 'Reallocates NS green phase 45% -> 62%, cutting junction delay by 18.4% (42.1s -> 34.2s).',
     afterActionText: 'Signal controller at AMR-JN-01 updated to 62% NS green; queue dropped 28.4 -> 17.6 veh, speed +32%.',
+    afterActionMetricValue: '17.6 veh · 62% NS green (-18.4% delay)',
     evidence24h: {
       metricTitle: '24h Queue Length (veh) — Normal Flow vs Peak Bottleneck',
       unit: 'veh',
