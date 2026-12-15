@@ -81,8 +81,6 @@ interface AmravatiLeafletMapProps {
   cityView: boolean;
   onSetCityView?: (city: boolean) => void;
   onToggleCityView: () => void;
-  mapMode: MapMode;
-  onChangeMapMode: (mode: MapMode) => void;
   offlineNotice: string | null;
   onAutoFallbackOffline: (reason: string) => void;
   networkCut: boolean;
@@ -206,8 +204,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
   cityView,
   onSetCityView,
   onToggleCityView,
-  mapMode,
-  onChangeMapMode,
   offlineNotice,
   onAutoFallbackOffline,
   networkCut,
@@ -257,7 +253,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
   const [mapSize, setMapSize] = useState<{ width: number; height: number }>({ width: 680, height: 420 });
   const [amravatiGeoJson, setAmravatiGeoJson] = useState<GeoJSON.Feature>(FALLBACK_AMRAVATI_GEOJSON);
   const [highlightDistrict, setHighlightDistrict] = useState<boolean>(true);
-  const [basemapTheme, setBasemapTheme] = useState<BasemapTheme>('dark');
   const [currentZoom, setCurrentZoom] = useState<number>(10);
   const [hoveredCentreNo, setHoveredCentreNo] = useState<number | null>(null);
   const [layoutTick, setLayoutTick] = useState<number>(0);
@@ -592,19 +587,14 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     layer.clearLayers();
     if (!highlightDistrict || currentZoom >= MAP_VISUAL_CONFIG.districtLabelFadeZoom) return;
 
-    const cls =
-      basemapTheme === 'light'
-        ? `${styles.leafletDistrictWatermark} ${styles.leafletDistrictWatermarkLight}`
-        : styles.leafletDistrictWatermark;
-
     const icon = L.divIcon({
       className: '',
       iconSize: [0, 0],
       iconAnchor: [0, 0],
-      html: `<div class="${cls}" style="opacity: ${MAP_VISUAL_CONFIG.districtLabelOpacity};">AMRAVATI DISTRICT</div>`,
+      html: `<div class="${styles.leafletDistrictWatermark}" style="opacity: ${MAP_VISUAL_CONFIG.districtLabelOpacity};">AMRAVATI DISTRICT</div>`,
     });
     L.marker(districtCentroid, { icon, interactive: false, keyboard: false }).addTo(layer);
-  }, [districtCentroid, currentZoom, highlightDistrict, basemapTheme]);
+  }, [districtCentroid, currentZoom, highlightDistrict]);
 
   // 4. Fit view to DISTRICT bounds in District view, or City nodes (0..8) in City view
   useEffect(() => {
@@ -827,9 +817,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
         ? '#64748B'
         : networkCut
           ? '#475569'
-          : basemapTheme === 'dark'
-            ? '#38BDF8'
-            : '#1E293B';
+          : '#38BDF8';
 
       let line = linkPolylinePoolRef.current.get(edgeKey);
       if (!line) {
@@ -898,15 +886,11 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
       const midLng = (ca.lng + cb.lng) / 2;
       const labelKm = `${edge.estimated ? '~' : ''}${edge.km.toFixed(1).replace(/\.0$/, '')}`;
       const tooltipText = `${edge.km} km (road${edge.estimated ? ', approx' : ''})`;
-      const pillClass =
-        basemapTheme === 'light'
-          ? `${styles.leafletKmPill} ${styles.leafletKmPillLight}`
-          : styles.leafletKmPill;
       const icon = L.divIcon({
         className: '',
         iconSize: [0, 0],
         iconAnchor: [0, 0],
-        html: `<div class="${pillClass}" title="${tooltipText}">${labelKm}</div>`,
+        html: `<div class="${styles.leafletKmPill}" title="${tooltipText}">${labelKm}</div>`,
       });
 
       let kmMarker = kmPillPoolRef.current.get(edgeKey);
@@ -947,7 +931,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
       const pillText = isDistrictDots ? c.name : `${c.no} · ${c.name}`;
       const pillClass = [
         styles.leafletNamePill,
-        basemapTheme === 'light' ? styles.leafletNamePillLight : '',
         showPill ? '' : styles.leafletDistrictHoverPill,
       ]
         .filter(Boolean)
@@ -1069,13 +1052,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
         ? `${styles.leafletClusterBadge} ${styles.leafletClusterHub}`
         : styles.leafletClusterBadge;
       const showClusterPill = cl.containsHub && visibleLabelKeys.has(cl.id);
-      const pillCls = [
-        styles.leafletNamePill,
-        basemapTheme === 'light' ? styles.leafletNamePillLight : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      const pillHtml = showClusterPill ? `<div class="${pillCls}">Amravati city (${cl.members.length})</div>` : '';
+      const pillHtml = showClusterPill ? `<div class="${styles.leafletNamePill}">Amravati city (${cl.members.length})</div>` : '';
 
       const icon = L.divIcon({
         className: '',
@@ -1129,7 +1106,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     hoveredCentreNo,
     currentZoom,
     layoutTick,
-    basemapTheme,
     networkCut,
     draining,
     activePathEdgeSet,
@@ -1327,13 +1303,7 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
     }
   };
 
-  const hostClasses = [
-    styles.leafletHost,
-    basemapTheme === 'light' ? styles.leafletHostLight : '',
-    basemapTheme === 'dark' ? styles.leafletTileDark : styles.leafletTileLight,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const hostClasses = [styles.leafletHost, styles.leafletTileDark].join(' ');
 
   return (
     <div className="relative h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-2.5 flex flex-col overflow-hidden">
@@ -1366,52 +1336,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
           >
             Highlight
           </button>
-
-          <div role="group" aria-label="Basemap theme" className="inline-flex items-center rounded border border-[#1E3A5F] bg-[#050C16] p-0.5">
-            <button
-              type="button"
-              aria-pressed={basemapTheme === 'dark'}
-              onClick={() => setBasemapTheme('dark')}
-              className={`px-1.5 py-0.5 rounded transition-colors ${
-                basemapTheme === 'dark' ? 'bg-[#0D233D] text-white' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Dark
-            </button>
-            <button
-              type="button"
-              aria-pressed={basemapTheme === 'light'}
-              onClick={() => setBasemapTheme('light')}
-              className={`px-1.5 py-0.5 rounded transition-colors ${
-                basemapTheme === 'light' ? 'bg-[#0D233D] text-white' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Light
-            </button>
-          </div>
-
-          <div role="group" aria-label="Map renderer mode" className="inline-flex items-center rounded border border-[#1E3A5F] bg-[#050C16] p-0.5">
-            <button
-              type="button"
-              aria-pressed={mapMode === 'real'}
-              onClick={() => onChangeMapMode('real')}
-              className={`px-1.5 py-0.5 rounded transition-colors ${
-                mapMode === 'real' ? 'bg-[#0D233D] text-[#14B8A6]' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Real map
-            </button>
-            <button
-              type="button"
-              aria-pressed={mapMode === 'schematic'}
-              onClick={() => onChangeMapMode('schematic')}
-              className={`px-1.5 py-0.5 rounded transition-colors ${
-                mapMode === 'schematic' ? 'bg-[#0D233D] text-[#14B8A6]' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Schematic
-            </button>
-          </div>
 
           <button
             type="button"

@@ -104,8 +104,6 @@ interface AmravatiMapProps {
   onRejectCycleDecision: () => void;
   cityView: boolean;
   onToggleCityView: () => void;
-  mapMode?: 'real' | 'schematic';
-  onChangeMapMode?: (mode: 'real' | 'schematic') => void;
   offlineNotice?: string | null;
   networkCut: boolean;
   draining: boolean;
@@ -135,8 +133,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
   onRejectCycleDecision,
   cityView,
   onToggleCityView,
-  mapMode = 'schematic',
-  onChangeMapMode,
   offlineNotice = null,
   networkCut,
   draining,
@@ -287,35 +283,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {onChangeMapMode && (
-            <div
-              role="group"
-              aria-label="Map renderer mode"
-              className={`${styles.mono} inline-flex items-center rounded-md border border-[#1E3A5F] bg-[#050C16] p-0.5 text-[10.5px]`}
-            >
-              <button
-                type="button"
-                aria-pressed={mapMode === 'real'}
-                onClick={() => onChangeMapMode('real')}
-                className={`px-2 py-0.5 rounded transition-colors ${
-                  mapMode === 'real' ? 'bg-[#0D233D] text-white border border-[#14B8A6]/60' : 'text-slate-300 hover:text-white border border-transparent'
-                }`}
-              >
-                Real map
-              </button>
-              <button
-                type="button"
-                aria-pressed={mapMode === 'schematic'}
-                onClick={() => onChangeMapMode('schematic')}
-                className={`px-2 py-0.5 rounded transition-colors ${
-                  mapMode === 'schematic' ? 'bg-[#0D233D] text-white border border-[#14B8A6]/60' : 'text-slate-300 hover:text-white border border-transparent'
-                }`}
-              >
-                Schematic
-              </button>
-            </div>
-          )}
-
           <button
             type="button"
             onClick={onToggleCityView}

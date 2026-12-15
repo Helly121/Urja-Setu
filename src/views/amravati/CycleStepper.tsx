@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Lock, RotateCcw } from 'lucide-react';
+import React from 'react';
+import { Check, Lock, RotateCcw } from 'lucide-react';
 import type { AuthSession, ImpactKpiSummary } from '../../types/platform';
 import { canApproveOrExecuteDecision } from '../../services/rbac';
 import { CYCLE_STEPS, type CycleStepMeta, type ScenarioEvidence24h, type ScenarioSpec } from './amravatiSites';
@@ -128,70 +128,10 @@ export const CycleStepper: React.FC<CycleStepperProps> = ({
   onApproveAndAct,
   onRestart,
 }) => {
-  const [showPayload, setShowPayload] = useState<boolean>(false);
   const canApprove = canApproveOrExecuteDecision(session, scenario.vertical, scenario.targetSiteId);
 
-  const wirePreview = (() => {
-    switch (cycle.step) {
-      case 1:
-        return {
-          crossing_hub_network: false,
-          local_enclave_only: true,
-          site: scenario.targetDisplayId,
-          device: scenario.targetDisplayDeviceId,
-          raw_bytes_sent_off_node: 0,
-        };
-      case 2:
-        return {
-          topic: `urjasetu/${scenario.vertical}/${scenario.targetDisplayId}/edge-output`,
-          device_id: scenario.targetDisplayDeviceId,
-          anomaly_score: scenario.detectScore,
-          inference_latency_ms: scenario.detectLatencyMs,
-          raw_fields_present: false,
-        };
-      case 3:
-        return {
-          fl_client: scenario.targetDisplayId,
-          l2_clipped_norm_C: 1.0,
-          masking: 'X25519 pairwise PRG',
-          signed: 'Ed25519 + nonce',
-          raw_bytes_sent: 0,
-          epsilon_spent: cycle.epsilonSpent,
-        };
-      case 4:
-        return {
-          hub: 'AMR-HUB',
-          dp_gaussian_sigma: 0.5,
-          secagg_masks_canceled: true,
-          global_model_version: `edge-onnx-int8-v1.${cycle.modelMinorVersion}`,
-        };
-      case 5:
-        return {
-          decision_id: scenario.decisionId,
-          action: scenario.actionCommand,
-          confidence: scenario.confidence,
-          requires_approval: true,
-        };
-      case 6:
-        return {
-          topic: 'urjasetu/control/actuators',
-          command_type: scenario.actionCommand,
-          target: scenario.targetDisplayDeviceId,
-          status: cycle.actedInCycle ? 'executed' : 'awaiting_approval',
-        };
-      case 7:
-        return {
-          downtime_avoided_min: kpis.downtime_avoided_min,
-          delay_reduction_pct: kpis.delay_reduction_pct,
-          theft_cases_opened: cycle.theftCasesOpened,
-          energy_saved_kwh: kpis.energy_saved_kwh,
-          raw_bytes_not_transmitted: kpis.raw_bytes_not_transmitted,
-        };
-    }
-  })();
-
   return (
-    <div className="h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-3 flex flex-col justify-between gap-2 overflow-y-auto">
+    <div className="h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-3 flex flex-col justify-start gap-2.5 overflow-y-auto">
       {/* B3: 7-Step Horizontal Progress Rail with Numbered Icons & Checkmarks */}
       <div className="relative pt-0.5 pb-1 shrink-0">
         <div className="absolute left-[7%] right-[7%] top-3.5 h-[2px] bg-[#162C4A]" aria-hidden="true">
@@ -319,44 +259,6 @@ export const CycleStepper: React.FC<CycleStepperProps> = ({
             </div>
           )}
         </div>
-      </div>
-
-      {/* B2: Plain Privacy Guarantee Banner + Collapsible "Show payload" JSON Toggle */}
-      <div className="rounded-lg bg-[#040912] border border-[#142B47] p-2.5 space-y-2 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-md bg-[#09202B] border border-[#14B8A6]/40 flex items-center justify-center shrink-0">
-              <Lock className="w-3.5 h-3.5 text-[#14B8A6]" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-white">
-                Raw data left the site: <span className={`${styles.mono} text-[#14B8A6]`}>0 bytes</span>
-              </div>
-              <div className="text-[11px] text-slate-400 truncate">
-                {cycle.step <= 2
-                  ? 'Raw waveform stays inside local enclave; only derived score alerts.'
-                  : cycle.step <= 4
-                    ? 'Only L2-clipped, X25519-masked gradients cross the boundary.'
-                    : 'Only signed proposal & actuator telemetry cross the wire (Simulated).'}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowPayload((v) => !v)}
-            className={`${styles.mono} inline-flex items-center gap-1 px-2 py-1 rounded border border-[#1E3A5F] bg-[#07111F] text-[10.5px] text-slate-300 hover:text-white shrink-0`}
-          >
-            <span>{showPayload ? 'Hide payload' : 'Show payload'}</span>
-            {showPayload ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
-        </div>
-
-        {showPayload && (
-          <pre className={`${styles.mono} p-2 rounded bg-[#050C16] border border-[#12243B] text-[10px] text-slate-300 overflow-x-auto max-h-28 overflow-y-auto leading-snug`}>
-            {JSON.stringify(wirePreview, null, 2)}
-          </pre>
-        )}
       </div>
     </div>
   );
