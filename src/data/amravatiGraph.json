@@ -1,0 +1,124 @@
+{
+  "edges": [
+    {
+      "a": 0,
+      "b": 1,
+      "km": 1.8,
+      "estimated": false
+    },
+    {
+      "a": 0,
+      "b": 4,
+      "km": 1.6,
+      "estimated": false
+    },
+    {
+      "a": 0,
+      "b": 5,
+      "km": 0.9,
+      "estimated": false
+    },
+    {
+      "a": 1,
+      "b": 2,
+      "km": 2.5,
+      "estimated": false
+    },
+    {
+      "a": 1,
+      "b": 4,
+      "km": 1.6,
+      "estimated": false
+    },
+    {
+      "a": 1,
+      "b": 5,
+      "km": 2.2,
+      "estimated": false
+    },
+    {
+      "a": 2,
+      "b": 3,
+      "km": 1.6,
+      "estimated": false
+    },
+    {
+      "a": 2,
+      "b": 5,
+      "km": 0.9,
+      "estimated": false
+    },
+    {
+      "a": 2,
+      "b": 8,
+      "km": 15.1,
+      "estimated": false
+    },
+    {
+      "a": 3,
+      "b": 5,
+      "km": 2.1,
+      "estimated": false
+    },
+    {
+      "a": 3,
+      "b": 8,
+      "km": 13.5,
+      "estimated": false
+    },
+    {
+      "a": 3,
+      "b": 11,
+      "km": 45.4,
+      "estimated": false
+    },
+    {
+      "a": 4,
+      "b": 6,
+      "km": 10.7,
+      "estimated": false
+    },
+    {
+      "a": 4,
+      "b": 7,
+      "km": 4.7,
+      "estimated": false
+    },
+    {
+      "a": 6,
+      "b": 7,
+      "km": 7.7,
+      "estimated": false
+    },
+    {
+      "a": 6,
+      "b": 10,
+      "km": 77.5,
+      "estimated": false
+    },
+    {
+      "a": 8,
+      "b": 11,
+      "km": 36.0,
+      "estimated": false
+    },
+    {
+      "a": 9,
+      "b": 10,
+      "km": 41.6,
+      "estimated": false
+    },
+    {
+      "a": 9,
+      "b": 12,
+      "km": 15.5,
+      "estimated": false
+    },
+    {
+      "a": 10,
+      "b": 12,
+      "km": 51.6,
+      "estimated": false
+    }
+  ]
+}

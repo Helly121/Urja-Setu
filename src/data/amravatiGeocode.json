@@ -1,0 +1,215 @@
+{
+  "centres": [
+    {
+      "no": 0,
+      "name": "Rajkamal Chowk",
+      "kind": "hub",
+      "lane": "hub",
+      "siteIds": [
+        "AMR-HUB",
+        "AMR-JN-01",
+        "AMR-SUB-01"
+      ],
+      "lat": 20.928369,
+      "lng": 77.753235,
+      "verified": true,
+      "query": "Rajkamal Chowk, Amravati, Maharashtra, India",
+      "display_name": "RajKamal Chowk, bus stand road, Janardhan Peth, Amravati, Maharashtra, 444600, India",
+      "osm_type": "node",
+      "osm_id": 8194059130
+    },
+    {
+      "no": 1,
+      "name": "Jaistambh Chowk",
+      "kind": "junction",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-JN-03"
+      ],
+      "lat": 20.930507,
+      "lng": 77.754559,
+      "verified": true,
+      "query": "Jaistambh Chowk, Amravati, Maharashtra, India",
+      "display_name": "Jaistambh Chowk, Amravati Paratwada Road Flyover, Janardhan Peth, Amravati, Maharashtra, 444600, India",
+      "osm_type": "node",
+      "osm_id": 3141968011
+    },
+    {
+      "no": 2,
+      "name": "Irwin Chowk",
+      "kind": "junction",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-JN-02"
+      ],
+      "lat": 20.932897,
+      "lng": 77.760635,
+      "verified": true,
+      "query": "Irvin Hospital, Amravati, Maharashtra, India",
+      "display_name": "Irvin Hospital, camp road, Fejarpura, Amravati, Maharashtra, 444606, India",
+      "osm_type": "way",
+      "osm_id": 163732759
+    },
+    {
+      "no": 3,
+      "name": "Panchwati Chowk",
+      "kind": "junction",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-JN-04"
+      ],
+      "lat": 20.942931,
+      "lng": 77.76982,
+      "verified": true,
+      "query": "Panchavati Square, Amravati, Maharashtra, India",
+      "display_name": "Panchavati Square, Fejarpura, Amravati, Maharashtra, 444600, India",
+      "osm_type": "way",
+      "osm_id": 1192263912
+    },
+    {
+      "no": 4,
+      "name": "Rajapeth",
+      "kind": "junction",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-JN-05"
+      ],
+      "lat": 20.9212,
+      "lng": 77.756285,
+      "verified": true,
+      "query": "Rajapeth, Amravati, Maharashtra, India",
+      "display_name": "Rajapeth, Deorankar Nagar, Amravati, Maharashtra, 444600, India",
+      "osm_type": "node",
+      "osm_id": 4905449516
+    },
+    {
+      "no": 5,
+      "name": "Cotton Market",
+      "kind": "junction",
+      "lane": "civic",
+      "siteIds": [
+        "AMR-JN-06",
+        "AMR-UTL-01"
+      ],
+      "lat": 20.933573,
+      "lng": 77.755605,
+      "verified": true,
+      "query": "Cotton Market, Amravati, Maharashtra, India",
+      "display_name": "Cotton Market, Cotton Market Road, Janardhan Peth, Amravati, Maharashtra, 444600, India",
+      "osm_type": "node",
+      "osm_id": 4901046654
+    },
+    {
+      "no": 6,
+      "name": "Badnera",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-02"
+      ],
+      "lat": 20.855816,
+      "lng": 77.732704,
+      "verified": true,
+      "query": "Badnera, Amravati, Maharashtra, India",
+      "display_name": "Badnera, Amravati, Maharashtra, 444700, India",
+      "osm_type": "node",
+      "osm_id": 733539016
+    },
+    {
+      "no": 7,
+      "name": "MIDC Amravati",
+      "kind": "factory",
+      "lane": "industrial",
+      "siteIds": [
+        "AMR-IND-01"
+      ],
+      "lat": 20.886882,
+      "lng": 77.761242,
+      "verified": true,
+      "query": "MIDC Amravati, Maharashtra, India",
+      "display_name": "Amravati MIDC, Amravati, Maharashtra, 444600, India",
+      "osm_type": "node",
+      "osm_id": 4905417739
+    },
+    {
+      "no": 8,
+      "name": "Nandgaon Peth",
+      "kind": "factory",
+      "lane": "industrial",
+      "siteIds": [
+        "AMR-IND-02"
+      ],
+      "lat": 21.016523,
+      "lng": 77.827078,
+      "verified": true,
+      "query": "Nandgaon Peth, Amravati, Maharashtra, India",
+      "display_name": "Nandgaon Peth, Nanadgaon, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 14137500
+    },
+    {
+      "no": 9,
+      "name": "Achalpur",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-03"
+      ],
+      "lat": 21.240793,
+      "lng": 77.427797,
+      "verified": true,
+      "query": "Achalpur, Amravati, Maharashtra, India",
+      "display_name": "Achalpur, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 10330563
+    },
+    {
+      "no": 10,
+      "name": "Daryapur",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-04"
+      ],
+      "lat": 20.964455,
+      "lng": 77.333986,
+      "verified": true,
+      "query": "Daryapur, Amravati, Maharashtra, India",
+      "display_name": "Daryapur, Amravati, Maharashtra, India",
+      "osm_type": "relation",
+      "osm_id": 10330554
+    },
+    {
+      "no": 11,
+      "name": "Morshi",
+      "kind": "substation",
+      "lane": "energy",
+      "siteIds": [
+        "AMR-SUB-05"
+      ],
+      "lat": 21.279869,
+      "lng": 77.944751,
+      "verified": true,
+      "query": "Morshi, Amravati, Maharashtra, India",
+      "display_name": "Morshi, Amravati, Maharashtra, 444905, India",
+      "osm_type": "relation",
+      "osm_id": 10330561
+    },
+    {
+      "no": 12,
+      "name": "Achalpur MIDC",
+      "kind": "factory",
+      "lane": "industrial",
+      "siteIds": [
+        "AMR-IND-03"
+      ],
+      "lat": 21.298993,
+      "lng": 77.516747,
+      "verified": true,
+      "query": "Paratwada, Amravati, Maharashtra, India",
+      "display_name": "Paratwada, Achalpur, Amravati, Maharashtra, 444800, India",
+      "osm_type": "node",
+      "osm_id": 245694157
+    }
+  ]
+}
