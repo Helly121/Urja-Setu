@@ -123,16 +123,24 @@ export interface EnclaveRuntimeRow {
 
 export function useAmravatiData(
   session: AuthSession,
-  initialSection: AmravatiSection = 'fleet',
+  initialSection: AmravatiSection | null = null,
   onReplayDetected?: () => void,
 ) {
   const [cycle, setCycle] = useState<CycleState>(() => createInitialCycleState('energy_tamper'));
-  const [activeSection, setActiveSection] = useState<AmravatiSection>(initialSection);
+  const [activeSection, setActiveSection] = useState<AmravatiSection | null>(initialSection ?? null);
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
   const [cityView, setCityView] = useState<boolean>(false);
   const [networkCut, setNetworkCut] = useState<boolean>(false);
   const [privacyView, setPrivacyView] = useState<boolean>(false);
   const [isReplayMode, setIsReplayMode] = useState<boolean>(session.isReplayMode);
+  const liveBackendConfigured = useMemo(() => {
+    try {
+      const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
+      return Boolean(meta?.env?.VITE_API_URL?.trim());
+    } catch {
+      return false;
+    }
+  }, []);
 
   const [fleetHeartbeats, setFleetHeartbeats] = useState<EdgeHeartbeat[]>([]);
   const [decisions, setDecisions] = useState<PlatformDecision[]>(REPLAY_DECISIONS);
@@ -157,7 +165,9 @@ export function useAmravatiData(
   }, []);
 
   useEffect(() => {
-    setActiveSection(initialSection);
+    if (initialSection) {
+      setActiveSection(initialSection);
+    }
   }, [initialSection]);
 
   const markReplay = useCallback(() => {
@@ -382,6 +392,7 @@ export function useAmravatiData(
     privacyView,
     setPrivacyView,
     isReplayMode,
+    liveBackendFailed: liveBackendConfigured && isReplayMode,
     prefersReducedMotion,
     sitesWithRuntime,
     decisions,

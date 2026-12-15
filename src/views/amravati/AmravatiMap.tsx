@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { geoArea, geoGraticule, geoMercator, geoPath } from 'd3-geo';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { geoArea, geoDistance, geoGraticule, geoMercator, geoPath } from 'd3-geo';
 import { X } from 'lucide-react';
-import type { EnclaveRuntimeRow } from './useAmravatiData';
-import type { ScenarioSpec } from './amravatiSites';
-import type { CycleState } from './useAmravatiData';
+import type { EnclaveRuntimeRow, CycleState } from './useAmravatiData';
+import { AMRAVATI_TOWNS, type ScenarioSpec } from './amravatiSites';
+import styles from './Amravati.module.css';
 
 interface GeoFeature {
   type: 'Feature';
@@ -42,11 +42,11 @@ const CITY_BOUNDS_FEATURE = {
     type: 'Polygon' as const,
     coordinates: [
       [
-        [77.7, 20.9],
-        [77.8, 20.9],
-        [77.8, 20.98],
-        [77.7, 20.98],
-        [77.7, 20.9],
+        [77.69, 20.895],
+        [77.81, 20.895],
+        [77.81, 20.98],
+        [77.69, 20.98],
+        [77.69, 20.895],
       ],
     ],
   },
@@ -96,15 +96,14 @@ interface AmravatiMapProps {
   onSelectSite: (id: string | null) => void;
 }
 
-const SVG_W = 580;
-const SVG_H = 340;
-
 const LANE_COLORS: Record<string, string> = {
   energy: '#14B8A6',
   industrial: '#F59E0B',
   civic: '#38BDF8',
   hub: '#A855F7',
 };
+
+const MAP_PADDING_PX = 16;
 
 export const AmravatiMap: React.FC<AmravatiMapProps> = ({
   sites,
@@ -120,6 +119,28 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
 }) => {
   const [districtFeature, setDistrictFeature] = useState<GeoFeature>(FALLBACK_AMRAVATI_FEATURE);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const mapWrapRef = useRef<HTMLDivElement | null>(null);
+  const [svgSize, setSvgSize] = useState<{ width: number; height: number }>({
+    width: 680,
+    height: 420,
+  });
+
+  useEffect(() => {
+    const el = mapWrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      const nextW = Math.max(320, Math.round(rect.width));
+      const nextH = Math.max(240, Math.round(rect.height));
+      setSvgSize((prev) => (prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }));
+    };
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -144,12 +165,12 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
     const target = cityView ? CITY_BOUNDS_FEATURE : districtFeature;
     return geoMercator().fitExtent(
       [
-        [28, 22],
-        [SVG_W - 28, SVG_H - 26],
+        [MAP_PADDING_PX, MAP_PADDING_PX],
+        [Math.max(MAP_PADDING_PX + 40, svgSize.width - MAP_PADDING_PX), Math.max(MAP_PADDING_PX + 40, svgSize.height - MAP_PADDING_PX)],
       ],
       target as any,
     );
-  }, [cityView, districtFeature]);
+  }, [cityView, districtFeature, svgSize]);
 
   const pathGen = useMemo(() => geoPath().projection(projection), [projection]);
   const districtPath = useMemo(() => pathGen(districtFeature as any) ?? '', [pathGen, districtFeature]);
@@ -158,8 +179,8 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
     if (!cityView) return '';
     const grat = geoGraticule()
       .extent([
-        [77.69, 20.89],
-        [77.81, 20.99],
+        [77.68, 20.89],
+        [77.82, 20.99],
       ])
       .step([0.02, 0.02]);
     return pathGen(grat()) ?? '';
@@ -167,32 +188,58 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
 
   const projectedSites = useMemo(() => {
     return sites.map((row) => {
-      const pt = projection([row.site.lng, row.site.lat]) ?? [SVG_W / 2, SVG_H / 2];
+      // In District view, apply illustrative spread offsets around central Amravati city
+      // so the 6 junctions + hub remain readable without overlap; City view uses exact lat/lng.
+      const useLng = cityView ? row.site.lng : (row.site.districtDisplayLng ?? row.site.lng);
+      const useLat = cityView ? row.site.lat : (row.site.districtDisplayLat ?? row.site.lat);
+      const pt = projection([useLng, useLat]) ?? [svgSize.width / 2, svgSize.height / 2];
       return { ...row, x: pt[0], y: pt[1] };
     });
-  }, [sites, projection]);
+  }, [sites, projection, cityView, svgSize]);
+
+  const projectedTowns = useMemo(() => {
+    if (cityView) return [];
+    return AMRAVATI_TOWNS.map((t) => {
+      const pt = projection([t.lng, t.lat]) ?? [0, 0];
+      return { ...t, x: pt[0], y: pt[1] };
+    });
+  }, [cityView, projection]);
+
+  // Simple geographic scale bar (20 km in District view, 2 km in City view)
+  const scaleBar = useMemo(() => {
+    const refA: [number, number] = [77.5, 21.0];
+    const refB: [number, number] = [77.6, 21.0];
+    const pA = projection(refA);
+    const pB = projection(refB);
+    if (!pA || !pB) return { label: '20 km', widthPx: 72 };
+    const distKm = geoDistance(refA, refB) * 6371;
+    const pxPerKm = Math.hypot(pB[0] - pA[0], pB[1] - pA[1]) / Math.max(distKm, 0.01);
+    const targetKm = cityView ? 2 : 20;
+    const widthPx = Math.max(32, Math.min(130, Math.round(pxPerKm * targetKm)));
+    return { label: `${targetKm} km`, widthPx };
+  }, [projection, cityView]);
 
   const hubRow = projectedSites.find((s) => s.site.lane === 'hub') ?? projectedSites[0];
   const selectedRow = projectedSites.find((s) => s.site.id === selectedSiteId) ?? null;
   const animatePackets = !networkCut && !prefersReducedMotion;
 
   return (
-    <div className="relative h-full rounded-xl border border-[#162C4A] bg-[#07111F] p-3 flex flex-col justify-between overflow-hidden">
+    <div className="relative h-full min-h-0 rounded-xl border border-[#162C4A] bg-[#07111F] p-2.5 flex flex-col overflow-hidden">
       {/* Map Header */}
-      <div className="flex items-center justify-between gap-2 pb-2 z-10">
-        <div className="flex items-center gap-3 text-[11px] font-mono">
-          <span className="text-white font-semibold uppercase tracking-wide">
+      <div className="flex items-center justify-between gap-2 pb-2 shrink-0 z-10">
+        <div className="flex items-center gap-3 text-[11px]">
+          <span className="text-white font-semibold tracking-wide">
             {cityView ? 'Amravati City Junction Cluster' : 'Amravati District Fabric'}
           </span>
-          <span className="text-slate-400">
-            {cityView ? '20.90–20.98°N · 77.70–77.80°E' : 'Maharashtra Census Boundary'}
+          <span className={`${styles.mono} text-slate-400`}>
+            {cityView ? '20.90–20.98°N · 77.69–77.81°E' : 'District Enclaves (16 Nodes)'}
           </span>
         </div>
 
         <button
           type="button"
           onClick={onToggleCityView}
-          className={`px-2.5 py-1 rounded-md text-[11px] font-mono border transition-colors ${
+          className={`${styles.mono} px-2.5 py-1 rounded-md text-[11px] border transition-colors ${
             cityView
               ? 'bg-[#0D233D] border-[#38BDF8] text-[#38BDF8]'
               : 'bg-[#050C16] border-[#1A3352] text-slate-300 hover:border-[#38BDF8]/50'
@@ -202,11 +249,13 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
         </button>
       </div>
 
-      {/* SVG Map */}
-      <div className="relative flex-1 min-h-0 flex items-center justify-center">
+      {/* SVG Map Container (ResizeObserver fills available height & width) */}
+      <div ref={mapWrapRef} className="relative flex-1 min-h-0 w-full overflow-hidden rounded-lg bg-[#040912] border border-[#12243B]">
         <svg
-          viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          className="w-full h-full max-h-[340px] rounded-lg bg-[#040912] border border-[#12243B]"
+          width={svgSize.width}
+          height={svgSize.height}
+          viewBox={`0 0 ${svgSize.width} ${svgSize.height}`}
+          className="block w-full h-full"
           role="img"
           aria-label="Amravati district Edge AI and Federated Learning map"
         >
@@ -215,12 +264,24 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
           )}
 
           {/* District Polygon */}
-          <path
-            d={districtPath}
-            fill="#081526"
-            stroke="#1E3A5F"
-            strokeWidth="1.5"
-          />
+          <path d={districtPath} fill="#081526" stroke="#1E3A5F" strokeWidth="1.5" />
+
+          {/* Muted District Town Labels (A4) */}
+          {projectedTowns.map((town) => (
+            <text
+              key={`town-${town.name}`}
+              x={town.x + (town.dx ?? 0)}
+              y={town.y + (town.dy ?? 16)}
+              textAnchor="middle"
+              fill="#64748B"
+              fontSize="10"
+              fontWeight="500"
+              opacity={0.78}
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
+            >
+              {town.name}
+            </text>
+          ))}
 
           {/* Straight Node-to-Hub Links + Animated Packets */}
           {projectedSites
@@ -231,25 +292,23 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
               const isGlobalBroadcast = cycle.step === 4;
               const isActuatorStep = cycle.step === 6 && isScenarioTarget && cycle.actedInCycle;
 
-              // Raw local short hop inside enclave perimeter (never reaches hub)
               const dx = hubRow.x - r.x;
               const dy = hubRow.y - r.y;
               const dist = Math.max(Math.hypot(dx, dy), 1);
-              const rawStopX = r.x + (dx / dist) * Math.min(18, dist * 0.25);
-              const rawStopY = r.y + (dy / dist) * Math.min(18, dist * 0.25);
+              const rawStopX = r.x + (dx / dist) * Math.min(20, dist * 0.25);
+              const rawStopY = r.y + (dy / dist) * Math.min(20, dist * 0.25);
 
               return (
                 <g key={`link-${r.site.id}`}>
-                  {/* Base uplink path */}
                   <line
                     x1={r.x}
                     y1={r.y}
                     x2={hubRow.x}
                     y2={hubRow.y}
                     stroke={networkCut ? '#334155' : '#1A314D'}
-                    strokeWidth={isScenarioTarget ? 1.4 : 0.8}
+                    strokeWidth={isScenarioTarget ? 1.5 : 0.9}
                     strokeDasharray={networkCut ? '4 4' : undefined}
-                    opacity={networkCut ? 0.4 : 0.75}
+                    opacity={networkCut ? 0.45 : 0.75}
                   />
 
                   {/* Gray raw telemetry stops inside local node boundary */}
@@ -260,9 +319,9 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                       x2={rawStopX}
                       y2={rawStopY}
                       stroke="#94A3B8"
-                      strokeWidth="1.6"
+                      strokeWidth="1.8"
                       strokeDasharray={prefersReducedMotion ? undefined : '4 4'}
-                      className={!prefersReducedMotion ? 'packet-flow' : undefined}
+                      className={!prefersReducedMotion ? styles.packetFlow : undefined}
                     />
                   )}
 
@@ -271,7 +330,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                     <circle
                       cx={r.x}
                       cy={r.y}
-                      r={19}
+                      r={20}
                       fill="none"
                       stroke="#A855F7"
                       strokeWidth="1"
@@ -288,9 +347,9 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                       x2={hubRow.x}
                       y2={hubRow.y}
                       stroke="#A855F7"
-                      strokeWidth={isScenarioTarget ? 2 : 1.2}
+                      strokeWidth={isScenarioTarget ? 2.1 : 1.25}
                       strokeDasharray="6 10"
-                      className={animatePackets ? 'packet-flow' : undefined}
+                      className={animatePackets ? styles.packetFlow : undefined}
                     />
                   )}
 
@@ -302,9 +361,9 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                       x2={r.x}
                       y2={r.y}
                       stroke="#14B8A6"
-                      strokeWidth="1.4"
+                      strokeWidth="1.5"
                       strokeDasharray="5 12"
-                      className={animatePackets ? 'packet-flow' : undefined}
+                      className={animatePackets ? styles.packetFlow : undefined}
                     />
                   )}
 
@@ -316,16 +375,16 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                       x2={r.x}
                       y2={r.y}
                       stroke="#F59E0B"
-                      strokeWidth="2.4"
+                      strokeWidth="2.5"
                       strokeDasharray="6 8"
-                      className={animatePackets ? 'packet-flow' : undefined}
+                      className={animatePackets ? styles.packetFlow : undefined}
                     />
                   )}
                 </g>
               );
             })}
 
-          {/* Sites / Nodes */}
+          {/* Sites / Nodes (A3 larger radii, A4 clean hub + hover/selected labels) */}
           {projectedSites.map((r) => {
             const isHub = r.site.lane === 'hub';
             const isOffline = r.status === 'offline_buffered';
@@ -333,7 +392,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
             const isSelected = selectedSiteId === r.site.id;
             const isHovered = hoveredId === r.site.id;
             const isScenarioTarget = r.site.id === scenario.targetSiteId;
-            const showLabel = isHovered || isSelected || isHub || isScenarioTarget;
+            const radius = isHub ? 10 : isScenarioTarget ? 8 : 6.5;
 
             return (
               <g
@@ -343,88 +402,150 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
                 onClick={() => onSelectSite(isSelected ? null : r.site.id)}
                 className="cursor-pointer"
               >
-                {/* Alert pulse ring (respects reduced motion) */}
+                {/* Alert ring (respects reduced motion) */}
                 {r.alertActive && (
                   <circle
                     cx={r.x}
                     cy={r.y}
-                    r={isHub ? 15 : 13}
+                    r={radius + 6}
                     fill="none"
                     stroke="#F59E0B"
                     strokeWidth="1.8"
-                    className={!prefersReducedMotion ? 'animate-ping opacity-75' : 'opacity-90'}
+                    className={!prefersReducedMotion ? styles.alertRing : 'opacity-90'}
                   />
                 )}
 
                 {isSelected && (
-                  <circle cx={r.x} cy={r.y} r={11} fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
+                  <circle cx={r.x} cy={r.y} r={radius + 4} fill="none" stroke="#FFFFFF" strokeWidth="1.5" />
                 )}
 
                 <circle
                   cx={r.x}
                   cy={r.y}
-                  r={isHub ? 8 : isScenarioTarget ? 6.5 : 5}
+                  r={radius}
                   fill={baseColor}
                   stroke="#050B14"
-                  strokeWidth="1.5"
+                  strokeWidth="1.8"
                 />
 
                 {/* Offline strike line */}
                 {isOffline && (
                   <line
-                    x1={r.x - 6}
-                    y1={r.y - 6}
-                    x2={r.x + 6}
-                    y2={r.y + 6}
+                    x1={r.x - (radius + 1)}
+                    y1={r.y - (radius + 1)}
+                    x2={r.x + (radius + 1)}
+                    y2={r.y + (radius + 1)}
                     stroke="#E2E8F0"
-                    strokeWidth="1.6"
+                    strokeWidth="1.7"
                   />
                 )}
 
                 {/* Network cut buffer chip */}
                 {networkCut && r.bufferDepth > 0 && !isHub && (
                   <text
-                    x={r.x + 8}
-                    y={r.y - 6}
+                    x={r.x + radius + 4}
+                    y={r.y - radius + 2}
                     fill="#F59E0B"
-                    fontSize="8.5"
+                    stroke="#040912"
+                    strokeWidth="3"
+                    paintOrder="stroke"
+                    fontSize="9.5"
                     fontFamily="JetBrains Mono, monospace"
                   >
                     q:{r.bufferDepth}
                   </text>
                 )}
 
-                {/* Hover / target / hub label */}
-                {showLabel && (
-                  <text
-                    x={r.x + 9}
-                    y={r.y + 3}
-                    fill="#E2E8F0"
-                    fontSize="9.5"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    {r.site.name}
-                  </text>
+                {/* Single clean haloed Hub label (A4) */}
+                {isHub && (
+                  <g transform={`translate(${r.x + 14}, ${r.y - 16})`} style={{ pointerEvents: 'none' }}>
+                    <rect
+                      x={0}
+                      y={-11}
+                      width={68}
+                      height={17}
+                      rx={4}
+                      fill="#040912"
+                      fillOpacity={0.92}
+                      stroke="#A855F7"
+                      strokeOpacity={0.7}
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={6}
+                      y={1}
+                      fill="#E9D5FF"
+                      fontSize="10"
+                      fontWeight="700"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {r.site.displayId}
+                    </text>
+                  </g>
+                )}
+
+                {/* Hover / Selected label only for non-hub nodes (A4) */}
+                {!isHub && (isHovered || isSelected) && (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <text
+                      x={r.x + radius + 6}
+                      y={r.y + 3}
+                      fill="#F8FAFC"
+                      stroke="#040912"
+                      strokeWidth="4"
+                      paintOrder="stroke"
+                      fontSize="10.5"
+                      fontWeight="600"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {r.site.displayId} · {r.site.name}
+                    </text>
+                  </g>
                 )}
               </g>
             );
           })}
+
+          {/* Geographic Scale Bar (A4) */}
+          <g transform={`translate(14, ${svgSize.height - 16})`} style={{ pointerEvents: 'none' }}>
+            <rect
+              x={-6}
+              y={-14}
+              width={scaleBar.widthPx + 50}
+              height={20}
+              rx={4}
+              fill="#040912"
+              fillOpacity={0.82}
+            />
+            <line x1={0} y1={-2} x2={scaleBar.widthPx} y2={-2} stroke="#94A3B8" strokeWidth="1.6" />
+            <line x1={0} y1={-6} x2={0} y2={1} stroke="#94A3B8" strokeWidth="1.6" />
+            <line x1={scaleBar.widthPx} y1={-6} x2={scaleBar.widthPx} y2={1} stroke="#94A3B8" strokeWidth="1.6" />
+            <text
+              x={scaleBar.widthPx + 6}
+              y={1}
+              fill="#CBD5E1"
+              fontSize="9.5"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {scaleBar.label}
+            </text>
+          </g>
         </svg>
 
         {/* Privacy boundary caption */}
         {privacyView && (
-          <div className="absolute top-2 left-2 px-2.5 py-1 rounded bg-[#050C16]/90 border border-[#A855F7]/50 text-[10px] font-mono text-[#D8B4FE]">
+          <div className={`${styles.mono} absolute top-2 left-2 px-2.5 py-1 rounded bg-[#050C16]/90 border border-[#A855F7]/50 text-[10px] text-[#D8B4FE]`}>
             Trust boundary active: gray raw telemetry stays local · only purple masked deltas cross
           </div>
         )}
 
         {/* Click Node Side Popover */}
         {selectedRow && (
-          <div className="absolute top-2 right-2 w-60 rounded-lg border border-[#1E3A5F] bg-[#050C16]/95 p-3 shadow-xl text-xs font-mono space-y-1.5 z-20">
+          <div className={`${styles.mono} absolute top-2 right-2 w-64 rounded-lg border border-[#1E3A5F] bg-[#050C16]/95 p-3 shadow-xl text-xs space-y-1.5 z-20`}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-bold text-white">{selectedRow.site.id}</div>
-                <div className="text-[10px] text-slate-400">{selectedRow.site.name}</div>
+                <div className="font-bold text-white">{selectedRow.site.displayId}</div>
+                <div className="text-[11px] text-slate-300 font-sans">{selectedRow.site.name}</div>
               </div>
               <button
                 type="button"
@@ -452,7 +573,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Model</span>
-                <span className="text-[#14B8A6] truncate max-w-[125px]">{selectedRow.modelVersion}</span>
+                <span className="text-[#14B8A6] truncate max-w-[130px]">{selectedRow.modelVersion}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Last score</span>
@@ -464,7 +585,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
       </div>
 
       {/* Legend & Footnote */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[10px] font-mono text-slate-400">
+      <div className={`${styles.mono} flex flex-wrap items-center justify-between gap-2 pt-1.5 text-[10px] text-slate-400 shrink-0`}>
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-[#14B8A6]" /> Energy / Global
