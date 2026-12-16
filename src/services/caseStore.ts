@@ -102,13 +102,30 @@ export interface AnomalyCase {
   isSimulated: true;
 }
 
+export const INDIA_ASSIGNEES = [
+  'Unassigned',
+  'Arvind Nair (Sr. Grid Analyst)',
+  'Meenakshi Sundaram (DISCOM Audit)',
+  'Rajeshwar Tiwari (Northern Circle Ops)',
+  'Harpreet Gill (Smart Meter Comms)',
+  'Debashis Chatterjee (Eastern Feeder Eng.)',
+  'Kiran Deshpande (Western Load Dispatch)',
+];
+
+export const AMRAVATI_ASSIGNEES = [
+  'Unassigned',
+  'Prashant Deshmukh (MSEDCL Circle Lead)',
+  'Snehal Kulkarni (Amravati Grid Analyst)',
+  'Nitin Yawale (MIDC Maintenance Eng.)',
+  'Pallavi Ingole (Smart City Traffic Ops)',
+  'Sandeep Wankhade (Melghat Feeder Eng.)',
+  'Vaibhav Raut (Achalpur Sub-Div Eng.)',
+];
+
 export const AVAILABLE_ASSIGNEES = [
   'Unassigned',
-  'Priya Sharma (Sr. Grid Analyst)',
-  'Rahul Verma (Field Ops Lead)',
-  'Ananya Iyer (DISCOM Audit)',
-  'Vikram Patel (Smart Meter Comms)',
-  'Sunil Rao (Substation Engineer)',
+  ...AMRAVATI_ASSIGNEES.slice(1),
+  ...INDIA_ASSIGNEES.slice(1),
 ];
 
 export const AVAILABLE_TAGS = [
@@ -296,10 +313,12 @@ class CaseStore {
       ];
 
       const sampleAssignees = [
-        'Priya Sharma (Sr. Grid Analyst)',
-        'Rahul Verma (Field Ops Lead)',
-        'Ananya Iyer (DISCOM Audit)',
-        'Vikram Patel (Smart Meter Comms)',
+        'Rajeshwar Tiwari (Northern Circle Ops)',
+        'Arvind Nair (Sr. Grid Analyst)',
+        'Meenakshi Sundaram (DISCOM Audit)',
+        'Harpreet Gill (Smart Meter Comms)',
+        'Debashis Chatterjee (Eastern Feeder Eng.)',
+        'Kiran Deshpande (Western Load Dispatch)',
         'Unassigned',
       ];
 
@@ -327,14 +346,14 @@ class CaseStore {
         if (idx === 1) {
           c.notes.push({
             id: `seed-note-1`,
-            author: 'Priya Sharma (Sr. Grid Analyst)',
+            author: 'Arvind Nair (Sr. Grid Analyst)',
             timestamp: new Date(Date.now() - 3600000 * 4).toISOString(),
             text: 'Telemetry shows sudden 82% drop in daytime load while neighbor meters remain constant. Cross-referencing billing history.',
           });
         } else if (idx === 3) {
           c.notes.push({
             id: `seed-note-2`,
-            author: 'Rahul Verma (Field Ops Lead)',
+            author: 'Rajeshwar Tiwari (Northern Circle Ops)',
             timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
             text: 'Inspection dispatch ticket #DISP-9842 logged with local circle office.',
           });
@@ -372,7 +391,7 @@ class CaseStore {
         anomalyType: 'Suspected Meter Bypass',
         score: 0.942,
         status: 'Detected',
-        assignee: 'Priya Sharma (Sr. Grid Analyst)',
+        assignee: 'Prashant Deshmukh (MSEDCL Circle Lead)',
         tags: ['High Priority', 'Suspected Bypass', 'Amravati Edge'],
         hoursAgo: 2,
         peakHours: [1, 5],
@@ -386,7 +405,7 @@ class CaseStore {
         anomalyType: 'Bearing Wear Vibration',
         score: 0.916,
         status: 'Investigation Created',
-        assignee: 'Rahul Verma (Field Ops Lead)',
+        assignee: 'Nitin Yawale (MIDC Maintenance Eng.)',
         tags: ['High Priority', 'Industrial Feeder', 'Audit Required'],
         hoursAgo: 4,
         peakHours: [13, 18],
@@ -400,7 +419,7 @@ class CaseStore {
         anomalyType: 'Peak Queue Bottleneck',
         score: 0.884,
         status: 'Under Review',
-        assignee: 'Sunil Rao (Substation Engineer)',
+        assignee: 'Pallavi Ingole (Smart City Traffic Ops)',
         tags: ['High Priority', 'Field Inspection'],
         hoursAgo: 5,
         peakHours: [17, 21],
@@ -414,7 +433,7 @@ class CaseStore {
         anomalyType: 'Feeder Phase Imbalance',
         score: 0.858,
         status: 'Awaiting Verification',
-        assignee: 'Ananya Iyer (DISCOM Audit)',
+        assignee: 'Snehal Kulkarni (Amravati Grid Analyst)',
         tags: ['High Priority', 'Audit Required'],
         hoursAgo: 8,
         peakHours: [10, 15],
@@ -428,7 +447,7 @@ class CaseStore {
         anomalyType: 'Motor Thermal Overload',
         score: 0.831,
         status: 'Under Review',
-        assignee: 'Vikram Patel (Smart Meter Comms)',
+        assignee: 'Nitin Yawale (MIDC Maintenance Eng.)',
         tags: ['Industrial Feeder', 'Field Inspection'],
         hoursAgo: 11,
         peakHours: [14, 19],
@@ -442,7 +461,7 @@ class CaseStore {
         anomalyType: 'Off-Peak Night Surge',
         score: 0.804,
         status: 'Detected',
-        assignee: 'Priya Sharma (Sr. Grid Analyst)',
+        assignee: 'Vaibhav Raut (Achalpur Sub-Div Eng.)',
         tags: ['Suspected Bypass', 'Audit Required'],
         hoursAgo: 14,
         peakHours: [0, 4],
@@ -456,7 +475,7 @@ class CaseStore {
         anomalyType: 'Signal Phase Desync',
         score: 0.779,
         status: 'Resolved',
-        assignee: 'Rahul Verma (Field Ops Lead)',
+        assignee: 'Pallavi Ingole (Smart City Traffic Ops)',
         tags: ['Field Inspection'],
         hoursAgo: 20,
         peakHours: [9, 12],
@@ -470,7 +489,7 @@ class CaseStore {
         anomalyType: 'Rotor Imbalance Alert',
         score: 0.742,
         status: 'Under Review',
-        assignee: 'Sunil Rao (Substation Engineer)',
+        assignee: 'Vaibhav Raut (Achalpur Sub-Div Eng.)',
         tags: ['Industrial Feeder'],
         hoursAgo: 24,
         peakHours: [11, 16],
@@ -484,7 +503,7 @@ class CaseStore {
         anomalyType: 'Zero Consumption Drop',
         score: 0.718,
         status: 'Detected',
-        assignee: 'Ananya Iyer (DISCOM Audit)',
+        assignee: 'Prashant Deshmukh (MSEDCL Circle Lead)',
         tags: ['Comms Drop', 'Audit Required'],
         hoursAgo: 28,
         peakHours: [18, 22],
@@ -498,7 +517,7 @@ class CaseStore {
         anomalyType: 'Rail Sidings Transformer Heat',
         score: 0.684,
         status: 'Investigation Created',
-        assignee: 'Sunil Rao (Substation Engineer)',
+        assignee: 'Nitin Yawale (MIDC Maintenance Eng.)',
         tags: ['Industrial Feeder', 'Audit Required'],
         hoursAgo: 32,
         peakHours: [13, 17],
@@ -512,7 +531,7 @@ class CaseStore {
         anomalyType: 'Water Pump Peak Draw',
         score: 0.642,
         status: 'Resolved',
-        assignee: 'Vikram Patel (Smart Meter Comms)',
+        assignee: 'Sandeep Wankhade (Melghat Feeder Eng.)',
         tags: ['Field Inspection'],
         hoursAgo: 38,
         peakHours: [18, 21],
@@ -526,7 +545,7 @@ class CaseStore {
         anomalyType: 'Microgrid Voltage Sag',
         score: 0.615,
         status: 'Awaiting Verification',
-        assignee: 'Priya Sharma (Sr. Grid Analyst)',
+        assignee: 'Sandeep Wankhade (Melghat Feeder Eng.)',
         tags: ['Field Inspection'],
         hoursAgo: 44,
         peakHours: [19, 22],
@@ -540,7 +559,7 @@ class CaseStore {
         anomalyType: 'Arterial Congestion Spike',
         score: 0.562,
         status: 'False Alarm',
-        assignee: 'Rahul Verma (Field Ops Lead)',
+        assignee: 'Pallavi Ingole (Smart City Traffic Ops)',
         tags: ['Residential Cluster'],
         hoursAgo: 52,
         peakHours: [17, 19],
@@ -726,7 +745,7 @@ class CaseStore {
         'Under Review',
       ];
       const assignedStatus = sampleStatuses[(seed + idx) % sampleStatuses.length];
-      const assignedPerson = AVAILABLE_ASSIGNEES[(seed + idx) % (AVAILABLE_ASSIGNEES.length - 1) + 1];
+      const assignedPerson = INDIA_ASSIGNEES[(seed + idx) % (INDIA_ASSIGNEES.length - 1) + 1];
 
       const newCase: AnomalyCase = {
         caseId,

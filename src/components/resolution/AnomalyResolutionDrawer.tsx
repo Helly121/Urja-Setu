@@ -32,7 +32,8 @@ import {
 } from 'lucide-react';
 import {
   caseStore,
-  AVAILABLE_ASSIGNEES,
+  AMRAVATI_ASSIGNEES,
+  INDIA_ASSIGNEES,
   AVAILABLE_TAGS,
   type AnomalyCase,
   type CaseStatus,
@@ -362,7 +363,7 @@ export const AnomalyResolutionDrawer: React.FC<Props> = ({ caseId, onClose, onNa
                     onChange={(e) => caseStore.assignCase(caseData.caseId, e.target.value)}
                     className="text-xs bg-[#050B14] border border-[#14263D] text-slate-200 rounded px-2 py-1 focus:border-[#38BDF8] outline-none"
                   >
-                    {AVAILABLE_ASSIGNEES.map((a) => (
+                    {(caseData.scope === 'amravati' ? AMRAVATI_ASSIGNEES : INDIA_ASSIGNEES).map((a) => (
                       <option key={a} value={a}>{a}</option>
                     ))}
                   </select>

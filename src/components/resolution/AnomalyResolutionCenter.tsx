@@ -35,7 +35,8 @@ import {
 } from 'lucide-react';
 import {
   caseStore,
-  AVAILABLE_ASSIGNEES,
+  AMRAVATI_ASSIGNEES,
+  INDIA_ASSIGNEES,
   type AnomalyCase,
   type CaseScope,
   type CaseStatus,
@@ -670,7 +671,7 @@ export const AnomalyResolutionCenter: React.FC = () => {
                       className="bg-[#050B14] border border-slate-700 rounded px-2.5 py-1 text-slate-200 focus:border-[#38BDF8] outline-none"
                     >
                       <option value="">Assign To...</option>
-                      {AVAILABLE_ASSIGNEES.map((a) => (
+                      {(reportScope === 'amravati' ? AMRAVATI_ASSIGNEES : INDIA_ASSIGNEES).map((a) => (
                         <option key={a} value={a}>{a}</option>
                       ))}
                     </select>
@@ -855,9 +856,12 @@ export const AnomalyResolutionCenter: React.FC = () => {
                             {/* Assignee */}
                             <td className="p-3 text-xs text-slate-300">
                               <div className="flex items-center gap-1.5">
-                                <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-                                <span className={c.assignee === 'Unassigned' ? 'text-slate-500 italic' : 'text-slate-200'}>
-                                  {c.assignee?.split(' ')[0] ?? 'Unassigned'}
+                                <UserCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span
+                                  title={c.assignee ?? 'Unassigned'}
+                                  className={`whitespace-nowrap ${c.assignee === 'Unassigned' ? 'text-slate-500 italic' : 'text-slate-200'}`}
+                                >
+                                  {c.assignee?.split(' (')[0] ?? 'Unassigned'}
                                 </span>
                               </div>
                             </td>
