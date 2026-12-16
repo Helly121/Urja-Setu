@@ -1,5 +1,7 @@
 import {
   Globe,
+  Activity,
+  Map as MapIcon,
   Share2,
   FlaskConical,
   ShieldCheck,
@@ -12,7 +14,7 @@ import type { NavItem, NavItemId } from '../types';
 
 export type AmravatiSection = 'fleet' | 'decisions' | 'privacy' | 'kpis';
 
-// Clean simplified sidebar: Landing button in Sidebar + these 8 primary views (zero sidebar badges)
+// Clean sidebar: Landing button in Sidebar + these 10 primary views (zero sidebar badges)
 export const NAV_ITEMS: NavItem[] = [
   {
     id: 'amravati-command-center',
@@ -31,6 +33,14 @@ export const NAV_ITEMS: NavItem[] = [
     description: 'Interactive India power grid with state selection and regional intelligence',
   },
   {
+    id: 'anomaly-intelligence',
+    label: 'Anomaly Intelligence',
+    shortLabel: 'Anomalies',
+    section: 'INTELLIGENCE',
+    icon: Activity,
+    description: 'Consumption patterns, severity analysis, and smart-meter anomaly detection',
+  },
+  {
     id: 'federated-learning',
     label: 'Federated Learning',
     shortLabel: 'FL Lab',
@@ -45,6 +55,14 @@ export const NAV_ITEMS: NavItem[] = [
     section: 'INTELLIGENCE',
     icon: FlaskConical,
     description: 'Model configurations, metrics, and performance comparisons',
+  },
+  {
+    id: 'state-analysis',
+    label: 'State Deep-Dive',
+    shortLabel: 'State Analysis',
+    section: 'INTELLIGENCE',
+    icon: MapIcon,
+    description: 'Maharashtra and state-wise district analysis with anomaly scores and city insights',
   },
   {
     id: 'trust-model-health',
@@ -84,6 +102,7 @@ export const NAV_ITEMS: NavItem[] = [
 export const ROUTE_ALIASES: Record<string, string> = {
   overview: 'india-grid-explorer',
   'grid-regions': 'india-grid-explorer',
+  'meter-intelligence': 'anomaly-intelligence',
   'fl-lab': 'federated-learning',
   'drift-health': 'trust-model-health',
   reports: 'investigations',
