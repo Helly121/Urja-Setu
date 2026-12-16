@@ -68,7 +68,7 @@ export const SmartCityView: React.FC<SmartCityViewProps> = ({ session }) => {
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-[#B8FF65] uppercase tracking-wider">
             <TrafficCone className="w-4 h-4" />
-            <span>Amravati Smart Civic Automation • Offline Vector Corridor Map (Simulated)</span>
+            <span>Amravati Smart Civic Automation • Offline Vector Corridor Map</span>
           </div>
           <h1 className="text-xl font-display font-bold text-white mt-1">
             Traffic Signal Optimization, Streetlights &amp; Water Scheduling

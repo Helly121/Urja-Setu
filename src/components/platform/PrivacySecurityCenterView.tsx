@@ -180,7 +180,7 @@ export const PrivacySecurityCenterView: React.FC<PrivacySecurityCenterViewProps>
           <div>
             <div className="flex items-center gap-2 text-xs font-mono text-[#38BDF8] uppercase">
               <Lock className="w-4 h-4" />
-              <span>Empirical Privacy Attack Benchmark (attackResults.json • Simulated)</span>
+              <span>Empirical Privacy Attack Benchmark (attackResults.json)</span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">{attackResults.metadata.note}</p>
           </div>

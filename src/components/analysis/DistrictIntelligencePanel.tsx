@@ -198,7 +198,7 @@ export const DistrictIntelligencePanel: React.FC<DistrictIntelligencePanelProps>
           </h2>
 
           <div className="mt-1 text-[10px] font-mono text-slate-500">
-            DP-FedAvg Telemetry Stream • DISCOM Circle Diagnostics (Simulated)
+            DP-FedAvg Telemetry Stream • DISCOM Circle Diagnostics
           </div>
         </div>
 

@@ -480,7 +480,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     targetDisplayDeviceId: 'MTR-SUB01-01',
     faultName: 'bypass',
     senseReadingText:
-      'Simulated 24-hr window emitted at AMR-SUB-01 (MTR-SUB01-01): sudden 78% night drop (0.85 kW vs 3.9 kW baseline).',
+      '24-hr window emitted at AMR-SUB-01 (MTR-SUB01-01): sudden 78% night drop (0.85 kW vs 3.9 kW baseline).',
     detectSummary: 'Local Energy ONNX INT8 flags bypass tamper locally; no raw kWh leaves AMR-SUB-01 enclave.',
     detectScore: 0.89,
     detectLatencyMs: 0.067,
@@ -518,7 +518,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     targetDisplayDeviceId: 'MOTOR-IND01-01',
     faultName: 'bearing_wear',
     senseReadingText:
-      'Simulated MIDC spinning motor at AMR-IND-01 streams vib RMS 6.42 mm/s, temp 89.5°C, 1468 RPM.',
+      'MIDC spinning motor at AMR-IND-01 streams vib RMS 6.42 mm/s, temp 89.5°C, 1468 RPM.',
     detectSummary: 'Local Industrial ONNX INT8 detects bearing wear surge and predicts 19.2h Remaining Useful Life.',
     detectScore: 0.84,
     detectLatencyMs: 0.065,
@@ -556,7 +556,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioSpec> = {
     targetDisplayDeviceId: 'SIG-JN01',
     faultName: 'accident',
     senseReadingText:
-      'Simulated loop counter at AMR-JN-01 (Rajkamal Chowk) reports 28.4 veh queue, avg speed dropped to 14.2 km/h.',
+      'Loop counter at AMR-JN-01 (Rajkamal Chowk) reports 28.4 veh queue, avg speed dropped to 14.2 km/h.',
     detectSummary: 'Local Civic ONNX INT8 detects bottleneck build-up at AMR-JN-01 under 0.07 ms.',
     detectScore: 0.78,
     detectLatencyMs: 0.067,

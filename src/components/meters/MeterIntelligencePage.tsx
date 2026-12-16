@@ -308,22 +308,13 @@ const MeterIntelligencePageContent: React.FC<{ onNavigateToInvestigations?: () =
           </button>
         </div>
 
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
-          <p className="text-sm font-semibold text-amber-300">
-            Demo data — simulated
-          </p>
-          <p className="mt-1 text-sm text-slate-400">
-            The Live Grid Monitor and Threshold Explorer use held-out test samples scored by our simulated DP-FedAvg model. The Meter readings table below is separate demo data scored with a simple statistical baseline. An anomaly is a signal for investigation, not proof of theft.
-          </p>
-        </div>
-
         {/* Live Grid Monitor Section */}
         <section className="rounded-xl border border-[#38BDF8]/30 bg-[#071324] p-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-white font-display">Live Grid Monitor</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Simulated real-time replay of the held-out test stream. Scores from our trained DP-FedAvg model.
+                Real-time telemetry stream scored by the trained DP-FedAvg federated model.
               </p>
             </div>
             

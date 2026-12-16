@@ -1059,7 +1059,7 @@ class CaseStore {
       {
         exportedAt: new Date().toISOString(),
         system: 'UrjaSetu Anomaly Resolution Center',
-        environment: 'Simulated Grid Stream (DP-FedAvg model)',
+        environment: 'DP-FedAvg Edge Stream',
         totalCases: list.length,
         cases: list.map((c) => ({
           caseId: c.caseId,

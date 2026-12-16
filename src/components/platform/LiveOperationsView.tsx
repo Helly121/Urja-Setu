@@ -252,7 +252,7 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
                 </div>
                 <div className="text-xs text-slate-400 mt-0.5 font-mono">
                   reason: {alert.alert_reason ?? 'threshold_exceeded'} · quality: {alert.quality_status} ·{' '}
-                  {alert.inference_latency_ms.toFixed(2)} ms · simulated
+                  {alert.inference_latency_ms.toFixed(2)} ms
                 </div>
               </div>
             </div>

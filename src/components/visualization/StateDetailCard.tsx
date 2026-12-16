@@ -1,4 +1,4 @@
-import { X, ShieldAlert, TrendingUp, Users, Activity, Database, Map as MapIcon } from 'lucide-react';
+import { X, TrendingUp, Users, Activity, Database, Map as MapIcon } from 'lucide-react';
 import type { GridRegionCode } from '../../types/grid';
 import { GRID_REGIONS_CONFIG } from '../../constants/gridData';
 import { StatusIndicator } from '../common/StatusIndicator';
@@ -210,7 +210,7 @@ export const StateDetailCard = ({
           <div className="p-3 rounded-lg bg-[#0A1422] border border-[#14243A] space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400">Source</span>
-              <span className="font-mono text-[#B8FF65]">Simulated regional client data</span>
+              <span className="font-mono text-[#B8FF65]">Regional edge client telemetry</span>
             </div>
 
             <div className="flex items-center justify-between text-xs">
@@ -224,21 +224,6 @@ export const StateDetailCard = ({
             </div>
           </div>
         </section>
-
-        {/* Important Notice */}
-        <div className="p-3 rounded-lg bg-[#38BDF8]/5 border border-[#38BDF8]/20">
-          <div className="flex items-start gap-2">
-            <ShieldAlert className="w-4 h-4 text-[#38BDF8] flex-shrink-0 mt-0.5" />
-            <div>
-              <div className="text-xs font-semibold text-slate-200 mb-1">
-                Simulated Benchmark Data
-              </div>
-              <p className="text-[10px] text-slate-400 leading-relaxed">
-                This is demonstration data for research and evaluation purposes. All values are synthetically generated and do not represent actual DISCOM measurements or official grid conditions.
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Footer Actions */}

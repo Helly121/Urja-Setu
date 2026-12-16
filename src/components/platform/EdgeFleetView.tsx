@@ -83,7 +83,7 @@ export const EdgeFleetView: React.FC<EdgeFleetViewProps> = ({ session, onReplayD
             Edge Runtime Health &amp; Partition Resilience
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Simulated edge nodes running ONNX INT8 inference locally. Zero raw telemetry leaves any enclave.
+            Autonomous edge nodes running ONNX INT8 inference locally. Zero raw telemetry leaves any enclave.
           </p>
         </div>
 

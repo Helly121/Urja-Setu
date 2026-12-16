@@ -299,9 +299,6 @@ export const AnomalyResolutionDrawer: React.FC<Props> = ({ caseId, onClose, onNa
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Anomaly Resolution Center</span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/10 border border-amber-500/25 text-amber-300">
-                SIMULATED DATA
-              </span>
             </div>
             <h2 className="text-base font-bold font-mono text-slate-100 truncate">{caseData.caseId}</h2>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">

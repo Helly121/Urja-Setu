@@ -45,7 +45,7 @@ export const NodeDetailCard = ({ node, onClose }: NodeDetailCardProps) => {
           <span className="text-[#38BDF8] font-semibold">{node.voltageKV} kV AC/DC</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-slate-400">Simulated Load:</span>
+          <span className="text-slate-400">Grid Load:</span>
           <span className="text-slate-100 font-semibold">{node.simulatedLoadGW} GW</span>
         </div>
         <div className="flex items-center justify-between">

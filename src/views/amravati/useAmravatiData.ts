@@ -439,7 +439,7 @@ export function useAmravatiData(
       pushLog(
         `net-cut-${Date.now()}`,
         spec.targetDisplayId,
-        'uplink cut (simulated) | local detection active, SQLite store-and-forward buffering',
+        'uplink cut | local detection active, SQLite store-and-forward buffering',
         'alert',
       );
     } else {
@@ -648,7 +648,7 @@ export function useAmravatiData(
       edgeNodeCount,
       readingsPerNode,
       bytesPerReading,
-      assumptionTooltip: `Estimate (Simulated): ${edgeNodeCount} edge nodes × ~${readingsPerNode} telemetry windows/node × ${bytesPerReading} B/reading vs derived/masked X25519 updates (${kpis.derived_bytes_transmitted.toLocaleString()} B).`,
+      assumptionTooltip: `Estimate: ${edgeNodeCount} edge nodes × ~${readingsPerNode} telemetry windows/node × ${bytesPerReading} B/reading vs derived/masked X25519 updates (${kpis.derived_bytes_transmitted.toLocaleString()} B).`,
     };
   }, [kpis.raw_bytes_kept_local, kpis.derived_bytes_transmitted]);
 

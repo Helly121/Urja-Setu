@@ -965,9 +965,9 @@ export const StateDeepDive: React.FC<{
                   <div className="text-right text-red-400">
                     {hoveredDistrictMetrics.flagged} / {hoveredDistrictMetrics.n}
                   </div>
-                  <div className="text-slate-400">Data Source:</div>
+                  <div className="text-slate-400">Model Engine:</div>
                   <div className="text-right text-slate-400 truncate">
-                    Simulated (EXP-URJA)
+                    DP-FedAvg (EXP-URJA)
                   </div>
                 </div>
               </div>

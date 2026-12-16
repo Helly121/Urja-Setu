@@ -13,7 +13,6 @@ export const GridLegend = () => {
           <span>TELEMETRY RISK SPECTRUM</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-[9px] text-slate-500">[SIMULATED]</span>
           <button
             type="button"
             className="p-0.5 rounded text-slate-400 hover:text-slate-200"

@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, ShieldCheck, Cpu, Share2, Layers, AlertTriangle } from 'lucide-react';
+import { X, ShieldCheck, Cpu, Share2, Layers } from 'lucide-react';
 
 interface HowItWorksModalProps {
   isOpen: boolean;
@@ -127,14 +127,6 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
               Federated learning reduces the need to centralize raw data, but does not automatically guarantee privacy. UrjaSetu evaluates additional protections such as differential privacy (<span className="font-mono text-[#B8FF65]">ε ≈ 10</span>) and secure aggregation where implemented.
             </div>
           </div>
-        </div>
-
-        {/* Simulation Sandbox Notice */}
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-[#050D18] border border-[#14263E] text-[11px] font-mono text-slate-400 mb-6">
-          <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0" />
-          <span>
-            ACADEMIC BENCHMARK: All DISCOM client partitions and consumption records operate on verified synthetic testbeds.
-          </span>
         </div>
 
         {/* Action Buttons */}

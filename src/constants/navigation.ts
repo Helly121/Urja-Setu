@@ -86,7 +86,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Sources',
     section: 'SYSTEM',
     icon: Database,
-    description: 'Synthetic DISCOM, IIoT & civic connectors and schemas',
+    description: 'DISCOM, IIoT & civic telemetry connectors and schemas',
   },
   {
     id: 'settings',

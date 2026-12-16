@@ -425,7 +425,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
               Privacy Architecture
             </button>
             <span>•</span>
-            <span>ACADEMIC EVALUATION SANDBOX</span>
+            <span>PRIVACY-PRESERVING EDGE AI PLATFORM</span>
           </div>
         </footer>
       </div>

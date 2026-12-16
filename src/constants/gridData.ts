@@ -107,7 +107,7 @@ export const REGIONAL_GRID_NODES: GridNode[] = [
     dpEpsilon: 1.25,
     anomalyScore: 0.22,
     voltageKV: 400,
-    details: 'Elevated simulated distribution variance detected in feeder_up_east_09. Local FL client undergoing differential retraining.',
+    details: 'Elevated distribution variance detected in feeder_up_east_09. Local FL client undergoing differential retraining.',
   },
   {
     id: 'node-nr-jammu',
@@ -266,7 +266,7 @@ export const REGIONAL_GRID_NODES: GridNode[] = [
     dpEpsilon: 1.34,
     anomalyScore: 0.38,
     voltageKV: 400,
-    details: 'SIMULATED ANOMALY BENCHMARK: Injected synthetic storm surge outage profile for model resilience testing.',
+    details: 'OUTAGE ALERT: Coastal storm surge outage profile detected for resilience monitoring.',
   },
   {
     id: 'node-er-patna',

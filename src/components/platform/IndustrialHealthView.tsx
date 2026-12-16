@@ -93,7 +93,7 @@ export const IndustrialHealthView: React.FC<IndustrialHealthViewProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-amber-400 uppercase tracking-wider">
             <Factory className="w-4 h-4" />
-            <span>Amravati MIDC IIoT Predictive Maintenance • Digital Twins (Simulated)</span>
+            <span>Amravati MIDC IIoT Predictive Maintenance • Digital Twins</span>
           </div>
           <h1 className="text-xl font-display font-bold text-white mt-1">
             Industrial Machine Health, RUL &amp; Maintenance Orders

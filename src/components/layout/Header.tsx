@@ -2,7 +2,7 @@ import React from 'react';
 import { UrjaSetuLogo } from '../common/UrjaSetuLogo';
 import { ROLE_BADGE_LABELS } from '../../services/rbac';
 import type { AuthSession } from '../../types/platform';
-import { LogOut, Wifi, WifiOff } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 
 interface HeaderProps {
   onReturnToLanding?: () => void;
@@ -17,20 +17,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="relative flex items-center justify-between h-16 px-6 border-b border-[#14243A] bg-[#060E1A]/95 backdrop-blur-md z-20 shrink-0">
-      <div className="w-48 hidden sm:flex items-center gap-2">
-        {session && (
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono border ${
-              session.isReplayMode
-                ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
-                : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
-            }`}
-          >
-            {session.isReplayMode ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
-            {session.isReplayMode ? 'REPLAY MODE' : 'LIVE API'}
-          </span>
-        )}
-      </div>
+      <div className="w-48 hidden sm:flex items-center gap-2" />
 
       <UrjaSetuLogo
         size="md"

@@ -272,7 +272,7 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
           </span>
           {(networkCut || draining) && (
             <span className={`${styles.mono} px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] text-amber-300`}>
-              {networkCut ? 'Uplink cut · Local buffering active (Sim)' : 'Replaying buffered queue -> 0'}
+              {networkCut ? 'Uplink cut · Local buffering active' : 'Replaying buffered queue -> 0'}
             </span>
           )}
           {offlineNotice && (
@@ -804,10 +804,6 @@ export const AmravatiMap: React.FC<AmravatiMapProps> = ({
             </span>
           </div>
         </div>
-
-        <span className={`${styles.mono} text-[10px] text-slate-400`}>
-          Site positions illustrative · All data simulated
-        </span>
       </div>
     </div>
   );

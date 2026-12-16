@@ -1014,7 +1014,7 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
           status: nodeData.simulatedRisk,
           metrics: [
             { label: 'Voltage', value: `${nodeData.voltageKV} kV` },
-            { label: 'Simulated Load', value: `${nodeData.simulatedLoadGW} GW` },
+            { label: 'Grid Load', value: `${nodeData.simulatedLoadGW} GW` },
             { label: 'Edge Clients', value: `${nodeData.activeDiscoms} DISCOMs` },
             { label: 'DP Budget', value: `ε = ${nodeData.dpEpsilon.toFixed(2)}` },
           ],
@@ -1041,7 +1041,7 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
           status: status || 'optimal',
           metrics: [
             { label: 'Grid Region', value: region },
-            { label: 'Telemetry Stream', value: status === 'alert' ? 'SIMULATED OUTAGE' : 'STABLE' },
+            { label: 'Telemetry Stream', value: status === 'alert' ? 'OUTAGE ALERT' : 'STABLE' },
             { label: 'DP Guarantee', value: 'Active (ε ≤ 1.3)' },
           ],
           x: e.clientX,

@@ -113,7 +113,6 @@ const EvidenceChart24h: React.FC<{ evidence: ScenarioEvidence24h; highlightAnoma
             <span className="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]/25 border border-[#F59E0B]/60" /> Anomaly window
           </span>
         </span>
-        <span>Simulated</span>
       </div>
     </div>
   );

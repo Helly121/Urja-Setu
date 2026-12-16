@@ -44,7 +44,7 @@ export const OverviewPage: React.FC = () => {
               National Overview
             </h1>
             <span className="px-2 py-0.5 text-[10px] font-mono tracking-wider font-semibold text-[#38BDF8] bg-[#38BDF8]/10 rounded border border-[#38BDF8]/30">
-              SIMULATED MESH
+              FEDERATED MESH
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 font-sans">

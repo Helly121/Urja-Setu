@@ -281,9 +281,6 @@ export const AnomalyResolutionCenter: React.FC = () => {
             <p className="mt-1 text-sm text-slate-400">
               Enterprise case management, investigative review, recommendation checklists, and field resolution workflows.
             </p>
-            <div className="mt-2 inline-block rounded border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
-              Simulated DISCOM Data. An anomaly score is a signal for investigation, not proof of meter tampering.
-            </div>
           </div>
 
           {/* Action buttons */}

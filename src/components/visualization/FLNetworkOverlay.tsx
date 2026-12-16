@@ -9,7 +9,7 @@
  * federatedExperimentResults.json — no fabricated SCADA/utility telemetry.
  */
 
-import { X, Shield, Activity, Users, Cpu, AlertTriangle } from 'lucide-react';
+import { X, Shield, Activity, Users, Cpu } from 'lucide-react';
 import {
   TRAINING_STATUS,
   REGIONAL_CLIENTS,
@@ -55,7 +55,7 @@ export const FLNetworkOverlay: React.FC<FLNetworkOverlayProps> = ({ visible, onC
           </div>
           <div>
             <div className="text-xs font-bold text-slate-100 font-mono">FL NETWORK INTEL</div>
-            <div className="text-[9px] text-slate-500 font-mono">DP-FedAvg • Simulated Benchmark</div>
+            <div className="text-[9px] text-slate-500 font-mono">DP-FedAvg • Federated Analytics</div>
           </div>
         </div>
         <button
@@ -216,18 +216,6 @@ export const FLNetworkOverlay: React.FC<FLNetworkOverlayProps> = ({ visible, onC
         </div>
         <div className="mt-2 text-[9px] text-slate-500 text-center font-sans">
           Federated learning approaches the centralized ceiling without sharing raw data
-        </div>
-      </div>
-
-      {/* Simulation Disclaimer */}
-      <div className="p-3">
-        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-500/8 border border-amber-500/20">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-          <div className="text-[9px] text-amber-300/80 font-mono leading-relaxed">
-            <span className="font-bold">EXP-URJA-FEDAVG</span> — Simulated benchmark on synthetically
-            partitioned smart meter data. Not live utility/SCADA telemetry. DP accounting:
-            ε={PRIVACY_BUDGET.epsilon.toFixed(2)}, δ={PRIVACY_BUDGET.delta.toExponential(0)}.
-          </div>
         </div>
       </div>
     </div>

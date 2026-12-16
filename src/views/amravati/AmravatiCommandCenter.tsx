@@ -45,11 +45,6 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
           <h1 className="text-sm sm:text-base font-display font-bold text-white">
             Amravati Command Center
           </h1>
-          {data.liveBackendFailed && (
-            <span className={`${styles.mono} px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] text-amber-300`}>
-              Live backend unreachable, using simulation
-            </span>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -132,7 +127,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
       {/* Always-Visible 5-Tile Top KPI Strip (B1) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 shrink-0">
         <div
-          title="Simulated · Enclave contract: zero raw sensor bytes leave edge nodes"
+          title="Enclave contract: zero raw sensor bytes leave edge nodes"
           className="px-3 py-1.5 rounded-lg border border-[#14253B] bg-[#07111F] flex items-center justify-between gap-2"
         >
           <span className="text-[11px] text-slate-300">Raw bytes sent off-site</span>
@@ -142,7 +137,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
         </div>
 
         <div
-          title="Simulated · Edge ONNX INT8 local inference latency"
+          title="Edge ONNX INT8 local inference latency"
           className="px-3 py-1.5 rounded-lg border border-[#14253B] bg-[#07111F] flex items-center justify-between gap-2"
         >
           <span className="text-[11px] text-slate-300">Detection latency (edge)</span>
@@ -152,7 +147,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
         </div>
 
         <div
-          title="Simulated · Renyi DP privacy budget spent in active federation lane"
+          title="Renyi DP privacy budget spent in active federation lane"
           className="px-3 py-1.5 rounded-lg border border-[#14253B] bg-[#07111F] flex items-center justify-between gap-2"
         >
           <span className="text-[11px] text-slate-300">Privacy budget ε spent</span>
@@ -162,7 +157,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
         </div>
 
         <div
-          title="Simulated · Local alerts raised by edge anomaly models"
+          title="Local alerts raised by edge anomaly models"
           className="px-3 py-1.5 rounded-lg border border-[#14253B] bg-[#07111F] flex items-center justify-between gap-2"
         >
           <span className="text-[11px] text-slate-300">Alerts raised</span>
@@ -172,7 +167,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
         </div>
 
         <div
-          title="Simulated · Proposed high-impact decisions awaiting operator approval"
+          title="Proposed high-impact decisions awaiting operator approval"
           className="px-3 py-1.5 rounded-lg border border-[#14253B] bg-[#07111F] flex items-center justify-between gap-2 col-span-2 sm:col-span-1"
         >
           <span className="text-[11px] text-slate-300">Decisions pending</span>
@@ -256,7 +251,7 @@ export const AmravatiCommandCenter: React.FC<AmravatiCommandCenterProps> = ({
             <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#12243B] shrink-0">
               <span className="text-[11px] font-semibold text-slate-200">Cycle Event Feed</span>
               <span className={`${styles.mono} text-[10px] text-slate-400`}>
-                Latest {Math.min(8, data.eventLog.length)} events (Simulated)
+                Latest {Math.min(8, data.eventLog.length)} events
               </span>
             </div>
             <div

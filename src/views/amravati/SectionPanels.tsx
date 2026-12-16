@@ -144,10 +144,10 @@ export const SectionPanels: React.FC<SectionPanelsProps> = ({
                     <th className="py-2 pr-3 font-semibold">Lane</th>
                     <th className="py-2 pr-3 font-semibold">CPU%</th>
                     <th className="py-2 pr-3 font-semibold">RAM</th>
-                    <th className="py-2 pr-3 font-semibold" title="Simulated local ONNX INT8 inference latency">
+                    <th className="py-2 pr-3 font-semibold" title="Local ONNX INT8 inference latency">
                       Inference (ms)
                     </th>
-                    <th className="py-2 pr-3 font-semibold" title="Simulated end-to-end windowing + inference latency">
+                    <th className="py-2 pr-3 font-semibold" title="End-to-end windowing + inference latency">
                       Sensor-to-alert (ms)
                     </th>
                     <th className="py-2 pr-3 font-semibold">Model</th>
@@ -319,7 +319,7 @@ export const SectionPanels: React.FC<SectionPanelsProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-slate-400 uppercase font-medium">Data Exposure Comparison</span>
-                    <span className={`${styles.mono} text-[10px] text-slate-400`}>estimate · Simulated</span>
+                    <span className={`${styles.mono} text-[10px] text-slate-400`}>estimate</span>
                   </div>
                   <div className="text-slate-300">
                     Centralized approach:{' '}
@@ -341,7 +341,7 @@ export const SectionPanels: React.FC<SectionPanelsProps> = ({
 
               <div className="lg:col-span-7 p-2.5 rounded-lg bg-[#050C16] border border-[#14253B] space-y-2">
                 <div className="text-[11px] text-slate-400 uppercase font-medium">
-                  Empirical Attack Results (attackResults.json · Simulated)
+                  Empirical Attack Results (attackResults.json)
                 </div>
                 {Object.entries(attackResults.regimes).map(([regime, m]) => {
                   const corr = Math.max(0, m.gradient_inversion.diurnal_shape_correlation);

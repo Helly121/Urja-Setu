@@ -17,7 +17,6 @@ import {
   ShieldCheck,
   Layers,
   Lock,
-  Info,
   Play,
   RefreshCw,
 } from 'lucide-react';
@@ -413,16 +412,7 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
         regionalClients={regional_clients}
       />
 
-      {/* 6. Scientific & Research Integrity Notice */}
-      <div className="p-4 rounded-2xl bg-[#071324] border border-[#142842] flex items-start gap-3">
-        <Info className="w-5 h-5 text-[#38BDF8] shrink-0 mt-0.5" />
-        <div className="text-xs text-slate-300 font-sans leading-relaxed">
-          <strong className="text-white">Academic Demonstration Notice: </strong>
-          The convergence trajectories and regional metrics displayed reflect simulated empirical benchmark data (EXP-URJA-FL-2026-R20). Federated learning produces privacy-preserving model updates for research evaluation. No claim of live SCADA network manipulation or utility disconnections is made.
-        </div>
-      </div>
-
-      {/* 7. Slide-over Client Telemetry Drawer */}
+      {/* 6. Slide-over Client Telemetry Drawer */}
       <RegionalClientDrawer
         clientId={selectedClientId}
         onClose={() => setSelectedClientId(null)}

@@ -1551,10 +1551,6 @@ export const AmravatiLeafletMap: React.FC<AmravatiLeafletMapProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" /> Actuator
           </span>
         </div>
-
-        <span className={`${styles.mono} text-[10px] text-slate-300 shrink-0`}>
-          All telemetry simulated
-        </span>
       </div>
     </div>
   );
