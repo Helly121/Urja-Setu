@@ -63,7 +63,7 @@ export const IndiaGridExplorer: React.FC<{ onNavigateToStateAnalysis?: (state: s
   return (
     <div className="relative w-full h-full flex overflow-hidden bg-[#050B14]">
       {/* Main Column: Globe/District + Metrics */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
 
         {/* View Mode Indicator / Breadcrumb Bar */}
         {viewMode === 'state' && (
@@ -100,7 +100,7 @@ export const IndiaGridExplorer: React.FC<{ onNavigateToStateAnalysis?: (state: s
         {viewMode === 'national' ? (
           <>
             {/* Globe Section - flexible height */}
-            <div className="flex-1 relative p-4 min-h-0">
+            <div className="flex-1 flex flex-col relative p-3 min-h-[340px] overflow-hidden">
               <Suspense
                 fallback={
                   <div className="w-full h-full flex items-center justify-center text-xs font-mono text-slate-400">
@@ -123,9 +123,9 @@ export const IndiaGridExplorer: React.FC<{ onNavigateToStateAnalysis?: (state: s
             </div>
 
             {/* Metrics Section - below globe */}
-            <div className="flex-shrink-0 px-4 pb-4 space-y-3 overflow-y-auto max-h-[300px]">
+            <div className="flex-shrink-0 px-3 pb-3 space-y-2.5">
               {/* Top Row: 4 Metrics */}
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <MetricCard 
                   label="Regions"
                   value={REGIONAL_CLIENTS.count}
@@ -204,11 +204,11 @@ interface MetricCardProps {
 }
 
 const MetricCard: React.FC<MetricCardProps> = ({ label, value, unit }) => (
-  <div className="p-3 rounded-lg bg-[#0A1422] border border-[#14243A] flex flex-col justify-center">
-    <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-1">
+  <div className="p-2.5 rounded-lg bg-[#0A1422] border border-[#14243A] flex flex-col justify-center">
+    <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-0.5">
       {label}
     </div>
-    <div className="text-lg font-bold font-mono text-[#B8FF65]">
+    <div className="text-base font-bold font-mono text-[#B8FF65]">
       {value}
     </div>
     <div className="text-[9px] text-slate-500 font-mono mt-0.5">
@@ -225,20 +225,20 @@ interface ComparisonCardProps {
 }
 
 const ComparisonCard: React.FC<ComparisonCardProps> = ({ paradigm, rocAuc, note, highlight }) => (
-  <div className={`p-3 rounded-lg border ${
+  <div className={`p-2.5 rounded-lg border ${
     highlight 
       ? 'bg-[#38BDF8]/10 border-[#38BDF8]/40' 
       : 'bg-[#0A1422] border-[#14243A]'
   }`}>
-    <div className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-2">
+    <div className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1">
       {paradigm}
     </div>
-    <div className={`text-2xl font-bold font-mono ${
+    <div className={`text-xl font-bold font-mono ${
       highlight ? 'text-[#38BDF8]' : 'text-[#B8FF65]'
     }`}>
       {(rocAuc * 100).toFixed(1)}%
     </div>
-    <div className="text-[9px] text-slate-500 mt-1">
+    <div className="text-[9px] text-slate-500 mt-0.5">
       {note}
     </div>
   </div>

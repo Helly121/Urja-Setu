@@ -6,7 +6,7 @@ export const GridLegend = () => {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="absolute bottom-4 left-4 z-20 rounded-lg bg-[#07111F]/90 backdrop-blur-md border border-[#14263D] shadow-xl text-[10px] font-mono select-none pointer-events-auto max-w-xs transition-all duration-200">
+    <div className="absolute bottom-4 left-4 z-20 rounded-lg bg-[#07111F]/90 backdrop-blur-md border border-[#14263D] shadow-xl text-[10px] font-mono select-none pointer-events-auto max-w-[360px] transition-all duration-200">
       <div className="flex items-center justify-between p-2.5 cursor-pointer gap-3" onClick={() => setCollapsed(!collapsed)}>
         <div className="flex items-center gap-1.5 text-slate-300 font-medium">
           <Activity className="w-3 h-3 text-[#B8FF65]" />
@@ -45,14 +45,14 @@ export const GridLegend = () => {
             </div>
           </div>
 
-          <div className="mt-2 pt-1.5 border-t border-[#14243A] flex items-center justify-between text-[9px] text-slate-500">
-            <div className="flex items-center gap-1">
-              <Zap className="w-2.5 h-2.5 text-[#38BDF8]" />
+          <div className="mt-2 pt-1.5 border-t border-[#14243A] flex items-center justify-between gap-4 text-[9px] text-slate-400 whitespace-nowrap">
+            <div className="flex items-center gap-1.5">
+              <Zap className="w-2.5 h-2.5 text-[#38BDF8] shrink-0" />
               <span>765kV Synchronous Mesh</span>
             </div>
-            <div className="flex items-center gap-1 text-[#B8FF65]">
-              <ShieldCheck className="w-2.5 h-2.5" />
-              <span>{formatEpsilon().replace(' ', '')} DP</span>
+            <div className="flex items-center gap-1 text-[#B8FF65] shrink-0">
+              <ShieldCheck className="w-2.5 h-2.5 shrink-0" />
+              <span>{formatEpsilon()} DP</span>
             </div>
           </div>
         </div>

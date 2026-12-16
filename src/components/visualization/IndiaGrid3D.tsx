@@ -1150,7 +1150,7 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
   return (
     <div
       ref={containerRef}
-      className="relative flex-1 min-h-[480px] lg:min-h-[550px] rounded-lg border border-[#14263D] bg-[#050C16] overflow-hidden flex flex-col justify-between group shadow-2xl select-none"
+      className="relative w-full h-full min-h-[300px] rounded-lg border border-[#14263D] bg-[#050C16] overflow-hidden flex flex-col justify-between group shadow-2xl select-none"
     >
       {/* Top HUD Telemetry Bar */}
       <div className="relative z-10 flex items-center justify-between p-3.5 border-b border-[#14243A]/90 bg-[#060E1A]/80 backdrop-blur-md">
@@ -1174,7 +1174,7 @@ export const IndiaGrid3D = ({ onStateSelect, showFLOverlay = false, onToggleFLOv
       </div>
 
       {/* 3D WebGL Canvas Layer */}
-      <div ref={canvasWrapperRef} className="relative flex-1 w-full h-full min-h-[420px]">
+      <div ref={canvasWrapperRef} className="relative flex-1 w-full min-h-[220px]">
         {/* Loading Indicator */}
         {loading && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#050B14]/85 backdrop-blur-sm text-slate-300 font-mono text-xs space-y-2">
