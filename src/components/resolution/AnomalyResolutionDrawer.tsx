@@ -335,10 +335,10 @@ export const AnomalyResolutionDrawer: React.FC<Props> = ({ caseId, onClose, onNa
             {/* Case Details Grid */}
             <div className="grid grid-cols-2 gap-2">
               {[
-                { label: 'Meter ID', value: caseData.meterId, mono: true },
+                { label: caseData.scope === 'amravati' ? 'Edge Node ID' : 'Meter ID', value: caseData.meterId, mono: true },
                 { label: 'Region', value: `${caseData.regionName} (${caseData.region})`, mono: false },
                 { label: 'State', value: caseData.state, mono: false },
-                { label: 'District', value: caseData.district, mono: false },
+                { label: caseData.scope === 'amravati' ? 'Centre / Taluka' : 'District', value: caseData.district, mono: false },
               ].map(({ label, value, mono }) => (
                 <div key={label} className="p-2.5 rounded-lg bg-[#0A1422] border border-[#14263D]">
                   <div className="text-[10px] text-slate-500 uppercase tracking-widest mb-0.5">{label}</div>
@@ -432,12 +432,14 @@ export const AnomalyResolutionDrawer: React.FC<Props> = ({ caseId, onClose, onNa
             <div className="p-3 rounded-lg bg-[#38BDF8]/5 border border-[#38BDF8]/20">
               <SectionHeader title="Why this was flagged" icon={<ShieldAlert className="w-3.5 h-3.5" />} />
               <p className="text-xs text-slate-300 leading-relaxed">
-                This meter's 24-hour load profile was scored by the DP-FedAvg federated model at{' '}
+                {caseData.scope === 'amravati'
+                  ? `The local Amravati ${caseData.vertical ?? 'energy'} edge enclave at ${caseData.district} (${caseData.meterId}) scored this 24-hour window using ONNX INT8 + federated model weights at `
+                  : `This meter's 24-hour load profile was scored by the DP-FedAvg federated model at `}
                 <span className="font-mono font-bold text-[#38BDF8]">{(caseData.score * 100).toFixed(1)}%</span>.
                 {caseData.score >= 0.7
-                  ? ' The score exceeds the high-risk threshold (≥70%), indicating a statistically unusual consumption pattern compared to peers in this region.'
+                  ? ' The score exceeds the high-risk threshold (≥70%), indicating a statistically unusual operational pattern compared to peers in this region.'
                   : caseData.score >= 0.4
-                  ? ' The score falls in the medium-risk band (40–70%), suggesting a pattern that differs from the regional baseline but may reflect legitimate seasonal or operational variation.'
+                  ? ' The score falls in the medium-risk band (40–70%), suggesting a pattern that differs from the baseline but may reflect legitimate seasonal or operational variation.'
                   : ' The score is below the medium-risk threshold (<40%). This case may have been opened for review at a lower threshold setting.'}
                 {' '}An anomaly score is an investigative signal, not proof of any wrongdoing.
               </p>

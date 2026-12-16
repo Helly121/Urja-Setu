@@ -63,8 +63,15 @@ export interface CaseTimelineEvent {
   actor?: string;
 }
 
+export type CaseScope = 'india' | 'amravati';
+export type CaseVertical = 'energy' | 'industrial' | 'civic';
+
 export interface AnomalyCase {
   caseId: string;
+  /** Report scope: national India grid vs Amravati District edge fabric */
+  scope?: CaseScope;
+  /** Vertical lane for multi-vertical Amravati reports */
+  vertical?: CaseVertical;
   /** Stream record id from streamReplay.json */
   recordId: number;
   region: string;
@@ -252,6 +259,7 @@ class CaseStore {
 
   constructor() {
     this.seedInitialCases();
+    this.seedAmravatiCases();
   }
 
   /**
@@ -297,6 +305,8 @@ class CaseStore {
 
       topRecords.forEach((rec, idx) => {
         const c = this.openCase(rec);
+        c.scope = 'india';
+        c.vertical = 'energy';
         // Vary statuses and assignees for initial triage queue
         const assignedStatus = sampleStatuses[idx % sampleStatuses.length];
         const assignedPerson = sampleAssignees[idx % sampleAssignees.length];
@@ -333,6 +343,282 @@ class CaseStore {
     } catch (e) {
       console.warn('Failed to seed initial cases:', e);
     }
+  }
+
+  /**
+   * Seed deterministic Amravati District Edge AI investigation reports across
+   * Energy substations, Industrial IIoT plants, and Civic traffic/utility enclaves.
+   */
+  private seedAmravatiCases(): void {
+    const specs: Array<{
+      seq: number;
+      siteId: string;
+      locality: string;
+      vertical: CaseVertical;
+      anomalyType: string;
+      score: number;
+      status: CaseStatus;
+      assignee: string;
+      tags: string[];
+      hoursAgo: number;
+      peakHours: [number, number];
+      note: string;
+    }> = [
+      {
+        seq: 1,
+        siteId: 'AMR-SUB-02',
+        locality: 'Badnera',
+        vertical: 'energy',
+        anomalyType: 'Suspected Meter Bypass',
+        score: 0.942,
+        status: 'Detected',
+        assignee: 'Priya Sharma (Sr. Grid Analyst)',
+        tags: ['High Priority', 'Suspected Bypass', 'Amravati Edge'],
+        hoursAgo: 2,
+        peakHours: [1, 5],
+        note: 'Badnera 33kV feeder enclave detected sustained 38% daytime draw drop with nocturnal bypass spike (0 B raw data sent).',
+      },
+      {
+        seq: 2,
+        siteId: 'AMR-IND-01',
+        locality: 'MIDC Amravati',
+        vertical: 'industrial',
+        anomalyType: 'Bearing Wear Vibration',
+        score: 0.916,
+        status: 'Investigation Created',
+        assignee: 'Rahul Verma (Field Ops Lead)',
+        tags: ['High Priority', 'Industrial Feeder', 'Audit Required'],
+        hoursAgo: 4,
+        peakHours: [13, 18],
+        note: 'Motor M-04 RMS vibration reached 6.8 mm/s and winding temp 82 C; RUL dropped below 36h threshold.',
+      },
+      {
+        seq: 3,
+        siteId: 'AMR-JN-01',
+        locality: 'Rajkamal Chowk',
+        vertical: 'civic',
+        anomalyType: 'Peak Queue Bottleneck',
+        score: 0.884,
+        status: 'Under Review',
+        assignee: 'Sunil Rao (Substation Engineer)',
+        tags: ['High Priority', 'Field Inspection'],
+        hoursAgo: 5,
+        peakHours: [17, 21],
+        note: 'Evening peak queue length hit 28.4 veh/lane; adaptive signal retiming projected to cut delay by 26%.',
+      },
+      {
+        seq: 4,
+        siteId: 'AMR-SUB-05',
+        locality: 'Warud',
+        vertical: 'energy',
+        anomalyType: 'Feeder Phase Imbalance',
+        score: 0.858,
+        status: 'Awaiting Verification',
+        assignee: 'Ananya Iyer (DISCOM Audit)',
+        tags: ['High Priority', 'Audit Required'],
+        hoursAgo: 8,
+        peakHours: [10, 15],
+        note: 'Agricultural cold-chain feeder imbalance at Warud 132kV substation exceeds 18% phase delta.',
+      },
+      {
+        seq: 5,
+        siteId: 'AMR-IND-02',
+        locality: 'Nandgaon Peth',
+        vertical: 'industrial',
+        anomalyType: 'Motor Thermal Overload',
+        score: 0.831,
+        status: 'Under Review',
+        assignee: 'Vikram Patel (Smart Meter Comms)',
+        tags: ['Industrial Feeder', 'Field Inspection'],
+        hoursAgo: 11,
+        peakHours: [14, 19],
+        note: 'Textile Park spinning line current surge +14 A above nominal rated load for 3 consecutive windows.',
+      },
+      {
+        seq: 6,
+        siteId: 'AMR-SUB-03',
+        locality: 'Achalpur',
+        vertical: 'energy',
+        anomalyType: 'Off-Peak Night Surge',
+        score: 0.804,
+        status: 'Detected',
+        assignee: 'Priya Sharma (Sr. Grid Analyst)',
+        tags: ['Suspected Bypass', 'Audit Required'],
+        hoursAgo: 14,
+        peakHours: [0, 4],
+        note: 'Achalpur feeder recorded repeated 02:00-04:00 surge disconnected from scheduled agricultural tariff hours.',
+      },
+      {
+        seq: 7,
+        siteId: 'AMR-JN-02',
+        locality: 'Irwin Chowk',
+        vertical: 'civic',
+        anomalyType: 'Signal Phase Desync',
+        score: 0.779,
+        status: 'Resolved',
+        assignee: 'Rahul Verma (Field Ops Lead)',
+        tags: ['Field Inspection'],
+        hoursAgo: 20,
+        peakHours: [9, 12],
+        note: 'Webster green-wave cycle split adjusted (+12s NS corridor); verified queue recovery in subsequent telemetry.',
+      },
+      {
+        seq: 8,
+        siteId: 'AMR-IND-03',
+        locality: 'Achalpur MIDC',
+        vertical: 'industrial',
+        anomalyType: 'Rotor Imbalance Alert',
+        score: 0.742,
+        status: 'Under Review',
+        assignee: 'Sunil Rao (Substation Engineer)',
+        tags: ['Industrial Feeder'],
+        hoursAgo: 24,
+        peakHours: [11, 16],
+        note: 'Vibration kurtosis elevated to 4.9 on compressor unit C-02 at Achalpur MIDC.',
+      },
+      {
+        seq: 9,
+        siteId: 'AMR-SUB-04',
+        locality: 'Daryapur',
+        vertical: 'energy',
+        anomalyType: 'Zero Consumption Drop',
+        score: 0.718,
+        status: 'Detected',
+        assignee: 'Ananya Iyer (DISCOM Audit)',
+        tags: ['Comms Drop', 'Audit Required'],
+        hoursAgo: 28,
+        peakHours: [18, 22],
+        note: 'Commercial meter cluster dropped to near-zero during evening tariff hours while upstream feeder load stayed steady.',
+      },
+      {
+        seq: 10,
+        siteId: 'AMR-IND-01',
+        locality: 'Dhamangaon Railway',
+        vertical: 'industrial',
+        anomalyType: 'Rail Sidings Transformer Heat',
+        score: 0.684,
+        status: 'Investigation Created',
+        assignee: 'Sunil Rao (Substation Engineer)',
+        tags: ['Industrial Feeder', 'Audit Required'],
+        hoursAgo: 32,
+        peakHours: [13, 17],
+        note: 'Oil temperature excursion (+11 C over baseline) logged on warehouse freight feeder.',
+      },
+      {
+        seq: 11,
+        siteId: 'AMR-UTL-01',
+        locality: 'Chikhaldara',
+        vertical: 'civic',
+        anomalyType: 'Water Pump Peak Draw',
+        score: 0.642,
+        status: 'Resolved',
+        assignee: 'Vikram Patel (Smart Meter Comms)',
+        tags: ['Field Inspection'],
+        hoursAgo: 38,
+        peakHours: [18, 21],
+        note: 'Rescheduled reservoir pumping off peak tariff window; saved 19.4% daily pump energy.',
+      },
+      {
+        seq: 12,
+        siteId: 'AMR-SUB-03',
+        locality: 'Dharni',
+        vertical: 'energy',
+        anomalyType: 'Microgrid Voltage Sag',
+        score: 0.615,
+        status: 'Awaiting Verification',
+        assignee: 'Priya Sharma (Sr. Grid Analyst)',
+        tags: ['Field Inspection'],
+        hoursAgo: 44,
+        peakHours: [19, 22],
+        note: 'Melghat remote feeder voltage sag detected locally during SQLite store-and-forward buffer window.',
+      },
+      {
+        seq: 13,
+        siteId: 'AMR-JN-04',
+        locality: 'Panchwati Chowk',
+        vertical: 'civic',
+        anomalyType: 'Arterial Congestion Spike',
+        score: 0.562,
+        status: 'False Alarm',
+        assignee: 'Rahul Verma (Field Ops Lead)',
+        tags: ['Residential Cluster'],
+        hoursAgo: 52,
+        peakHours: [17, 19],
+        note: 'Temporary market procession cleared within 20 minutes; no signal plan change needed.',
+      },
+      {
+        seq: 14,
+        siteId: 'AMR-SUB-05',
+        locality: 'Morshi',
+        vertical: 'energy',
+        anomalyType: 'Harmonic Load Distortion',
+        score: 0.495,
+        status: 'Under Review',
+        assignee: 'Unassigned',
+        tags: ['Audit Required'],
+        hoursAgo: 60,
+        peakHours: [10, 14],
+        note: 'Mild harmonic distortion observed across irrigation pump cluster; monitoring next 24h window.',
+      },
+    ];
+
+    specs.forEach((s) => {
+      const caseId = `CASE-AMR-${String(s.seq).padStart(5, '0')}`;
+      if (this.cases.has(caseId)) return;
+
+      const createdAt = new Date(Date.now() - s.hoursAgo * 3600000).toISOString();
+      const hourlyLoad: number[] = [];
+      for (let h = 0; h < 24; h++) {
+        let v = 0.28 + 0.16 * Math.sin((h / 24) * Math.PI * 2 - Math.PI / 2);
+        if (h >= 9 && h <= 12) v += 0.14;
+        if (h >= s.peakHours[0] && h <= s.peakHours[1]) v += 0.42;
+        v += (((s.seq * 13 + h * 7) % 9) - 4) / 100;
+        hourlyLoad.push(Math.max(0.06, Math.min(0.99, v)));
+      }
+
+      const newCase: AnomalyCase = {
+        caseId,
+        scope: 'amravati',
+        vertical: s.vertical,
+        recordId: 90000 + s.seq,
+        region: 'AMR',
+        regionName: 'Amravati District',
+        score: s.score,
+        groundTruthLabel: s.score >= 0.6 ? 1 : 0,
+        meterId: s.siteId,
+        district: s.locality,
+        state: 'Maharashtra',
+        hourlyLoad,
+        status: s.status,
+        createdAt,
+        updatedAt: createdAt,
+        recommendations: buildRecommendations(s.score),
+        notes: [
+          {
+            id: `amr-note-${s.seq}`,
+            author: 'Edge Enclave Agent',
+            timestamp: createdAt,
+            text: s.note,
+          },
+        ],
+        timeline: [
+          {
+            id: `amr-tl-${s.seq}`,
+            timestamp: createdAt,
+            type: 'status-change',
+            label: 'Edge report generated',
+            detail: `${s.vertical.toUpperCase()} anomaly flagged locally at ${s.locality} (${s.siteId}). Zero raw data sent off-site.`,
+            actor: 'Amravati Edge Fabric',
+          },
+        ],
+        assignee: s.assignee,
+        tags: s.tags,
+        anomalyType: s.anomalyType,
+        isSimulated: true,
+      };
+
+      this.cases.set(caseId, newCase);
+    });
   }
 
   subscribe(fn: () => void) {
@@ -373,9 +659,12 @@ class CaseStore {
     const sLower = state.toLowerCase().trim();
     const dLower = district.toLowerCase().trim();
 
-    // 1. Check existing stored cases
+      // 1. Check existing stored cases (India grid scope only so Amravati reports stay separate)
     const existing = this.getCases().filter(
-      (c) => c.state.toLowerCase().trim() === sLower && c.district.toLowerCase().trim() === dLower
+      (c) =>
+        (c.scope ?? 'india') === 'india' &&
+        c.state.toLowerCase().trim() === sLower &&
+        c.district.toLowerCase().trim() === dLower
     );
 
     if (existing.length >= 2) {
@@ -441,6 +730,8 @@ class CaseStore {
 
       const newCase: AnomalyCase = {
         caseId,
+        scope: 'india',
+        vertical: 'energy',
         recordId,
         region,
         regionName: getRegionName(region),
@@ -503,6 +794,8 @@ class CaseStore {
     const now = new Date().toISOString();
     const newCase: AnomalyCase = {
       caseId,
+      scope: 'india',
+      vertical: 'energy',
       recordId: record.id,
       region: record.region,
       regionName: getRegionName(record.region),
@@ -751,6 +1044,8 @@ class CaseStore {
         totalCases: list.length,
         cases: list.map((c) => ({
           caseId: c.caseId,
+          scope: c.scope ?? 'india',
+          vertical: c.vertical ?? 'energy',
           meterId: c.meterId,
           region: c.region,
           state: c.state,
@@ -779,6 +1074,8 @@ class CaseStore {
     const list = casesToExport ?? this.getCases();
     const headers = [
       'Case ID',
+      'Scope',
+      'Vertical',
       'Meter ID',
       'Region',
       'State',
@@ -798,6 +1095,8 @@ class CaseStore {
 
     const rows = list.map((c) => [
       c.caseId,
+      c.scope ?? 'india',
+      c.vertical ?? 'energy',
       c.meterId,
       c.region,
       `"${c.state}"`,

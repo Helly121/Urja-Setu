@@ -30,12 +30,16 @@ import {
   Square,
   Layers,
   Sparkles,
+  MapPin,
+  Globe,
 } from 'lucide-react';
 import {
   caseStore,
   AVAILABLE_ASSIGNEES,
   type AnomalyCase,
+  type CaseScope,
   type CaseStatus,
+  type CaseVertical,
 } from '../../services/caseStore';
 import { AnomalyResolutionDrawer } from './AnomalyResolutionDrawer';
 import streamData from '../../data/streamReplay.json';
@@ -62,10 +66,12 @@ export const AnomalyResolutionCenter: React.FC = () => {
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
 
   // Filters
+  const [reportScope, setReportScope] = useState<CaseScope>('amravati');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<CaseStatus | 'ALL'>('ALL');
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [stateFilter, setStateFilter] = useState('ALL');
+  const [verticalFilter, setVerticalFilter] = useState<CaseVertical | 'ALL'>('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'score_desc' | 'score_asc' | 'date_desc' | 'date_asc'>('score_desc');
 
@@ -85,26 +91,49 @@ export const AnomalyResolutionCenter: React.FC = () => {
     return unsub;
   }, []);
 
-  // Unique states & anomaly types for dropdowns
+  // Separate Amravati & India case pools
+  const amravatiCases = useMemo(
+    () => cases.filter((c) => c.scope === 'amravati'),
+    [cases],
+  );
+  const indiaCases = useMemo(
+    () => cases.filter((c) => (c.scope ?? 'india') === 'india'),
+    [cases],
+  );
+  const scopedCases = useMemo(
+    () => (reportScope === 'amravati' ? amravatiCases : indiaCases),
+    [reportScope, amravatiCases, indiaCases],
+  );
+
+  const handleSwitchScope = (nextScope: CaseScope) => {
+    setReportScope(nextScope);
+    setActiveTab('cases');
+    setSelectedCaseIds([]);
+    setStateFilter('ALL');
+    setVerticalFilter('ALL');
+    setTypeFilter('ALL');
+  };
+
+  // Unique states & anomaly types for dropdowns (within active scope)
   const availableStates = useMemo(() => {
     const set = new Set<string>();
-    cases.forEach((c) => {
+    scopedCases.forEach((c) => {
       if (c.state) set.add(c.state);
     });
     return Array.from(set).sort();
-  }, [cases]);
+  }, [scopedCases]);
 
   const availableTypes = useMemo(() => {
     const set = new Set<string>();
-    cases.forEach((c) => {
+    scopedCases.forEach((c) => {
       if (c.anomalyType) set.add(c.anomalyType);
     });
     return Array.from(set).sort();
-  }, [cases]);
+  }, [scopedCases]);
 
   // Filtered & sorted cases
   const filteredCases = useMemo(() => {
-    return cases.filter((c) => {
+    return scopedCases.filter((c) => {
       // Search
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
@@ -114,6 +143,7 @@ export const AnomalyResolutionCenter: React.FC = () => {
           c.state.toLowerCase().includes(q) ||
           c.district.toLowerCase().includes(q) ||
           c.anomalyType.toLowerCase().includes(q) ||
+          (c.vertical && c.vertical.toLowerCase().includes(q)) ||
           (c.assignee && c.assignee.toLowerCase().includes(q)) ||
           c.tags.some((t) => t.toLowerCase().includes(q));
         if (!matches) return false;
@@ -127,8 +157,9 @@ export const AnomalyResolutionCenter: React.FC = () => {
       if (severityFilter === 'MEDIUM' && (c.score < 0.4 || c.score >= 0.7)) return false;
       if (severityFilter === 'LOW' && c.score >= 0.4) return false;
 
-      // State
-      if (stateFilter !== 'ALL' && c.state !== stateFilter) return false;
+      // Scope-specific location / vertical filter
+      if (reportScope === 'india' && stateFilter !== 'ALL' && c.state !== stateFilter) return false;
+      if (reportScope === 'amravati' && verticalFilter !== 'ALL' && c.vertical !== verticalFilter) return false;
 
       // Anomaly Type
       if (typeFilter !== 'ALL' && c.anomalyType !== typeFilter) return false;
@@ -141,7 +172,7 @@ export const AnomalyResolutionCenter: React.FC = () => {
       if (sortBy === 'date_asc') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       return 0;
     });
-  }, [cases, searchTerm, statusFilter, severityFilter, stateFilter, typeFilter, sortBy]);
+  }, [scopedCases, searchTerm, statusFilter, severityFilter, reportScope, stateFilter, verticalFilter, typeFilter, sortBy]);
 
   // Selection handlers
   const handleSelectAll = () => {
@@ -170,14 +201,14 @@ export const AnomalyResolutionCenter: React.FC = () => {
     setBulkAssignee('');
   };
 
-  // Export handlers
+  // Export handlers (scoped to active Amravati or India report view)
   const handleExportJson = () => {
     const jsonStr = caseStore.exportToJson(filteredCases);
     const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `urjasetu_resolution_cases_${Date.now()}.json`;
+    a.download = `urjasetu_${reportScope}_reports_${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -188,21 +219,21 @@ export const AnomalyResolutionCenter: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `urjasetu_resolution_cases_${Date.now()}.csv`;
+    a.download = `urjasetu_${reportScope}_reports_${Date.now()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  // Metrics KPI calculations
+  // Metrics KPI calculations (scoped to Amravati or India)
   const stats = useMemo(() => {
-    const total = cases.length;
-    const detected = cases.filter((c) => c.status === 'Detected').length;
-    const underReview = cases.filter((c) => c.status === 'Under Review').length;
-    const investigation = cases.filter((c) => c.status === 'Investigation Created').length;
-    const awaiting = cases.filter((c) => c.status === 'Awaiting Verification').length;
-    const resolved = cases.filter((c) => c.status === 'Resolved').length;
-    const falseAlarm = cases.filter((c) => c.status === 'False Alarm').length;
-    const highRisk = cases.filter((c) => c.score >= 0.7).length;
+    const total = scopedCases.length;
+    const detected = scopedCases.filter((c) => c.status === 'Detected').length;
+    const underReview = scopedCases.filter((c) => c.status === 'Under Review').length;
+    const investigation = scopedCases.filter((c) => c.status === 'Investigation Created').length;
+    const awaiting = scopedCases.filter((c) => c.status === 'Awaiting Verification').length;
+    const resolved = scopedCases.filter((c) => c.status === 'Resolved').length;
+    const falseAlarm = scopedCases.filter((c) => c.status === 'False Alarm').length;
+    const highRisk = scopedCases.filter((c) => c.score >= 0.7).length;
 
     return {
       total,
@@ -214,7 +245,7 @@ export const AnomalyResolutionCenter: React.FC = () => {
       highRisk,
       resolutionRate: total > 0 ? ((resolved / total) * 100).toFixed(0) : '0',
     };
-  }, [cases]);
+  }, [scopedCases]);
 
   // Raw stream data for secondary tab
   const rawStreamRecords = useMemo(() => {
@@ -291,13 +322,66 @@ export const AnomalyResolutionCenter: React.FC = () => {
           </div>
         </div>
 
+        {/* ── Report Scope Switcher: Amravati Reports vs India Reports ── */}
+        {activeTab === 'cases' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0B1524] p-2">
+            <div role="tablist" aria-label="Report scope selector" className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reportScope === 'amravati'}
+                onClick={() => handleSwitchScope('amravati')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all border ${
+                  reportScope === 'amravati'
+                    ? 'bg-[#14B8A6]/15 text-[#14B8A6] border-[#14B8A6]/50 shadow-sm'
+                    : 'bg-[#050B14] text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Amravati Reports</span>
+                <span className="font-mono px-1.5 py-0.5 rounded bg-black/40 text-[11px]">
+                  {amravatiCases.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={reportScope === 'india'}
+                onClick={() => handleSwitchScope('india')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all border ${
+                  reportScope === 'india'
+                    ? 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/50 shadow-sm'
+                    : 'bg-[#050B14] text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>India Reports</span>
+                <span className="font-mono px-1.5 py-0.5 rounded bg-black/40 text-[11px]">
+                  {indiaCases.length}
+                </span>
+              </button>
+            </div>
+
+            <div className="px-2 text-[11px] font-mono text-slate-400">
+              {reportScope === 'amravati'
+                ? 'Amravati District Edge AI Fabric · Energy, Industrial & Civic Reports'
+                : 'National Grid DP-FedAvg · Multi-State DISCOM Investigation Reports'}
+            </div>
+          </div>
+        )}
+
         {/* ── KPI Stat Cards ── */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div className="rounded-xl border border-slate-800 bg-[#0B1524] p-3.5">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Total Cases</div>
+            <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              {reportScope === 'amravati' ? 'Amravati Reports' : 'India Reports'}
+            </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-mono text-2xl font-bold text-white">{stats.total}</span>
-              <span className="text-xs text-slate-500">meters</span>
+              <span className="text-xs text-slate-500">
+                {reportScope === 'amravati' ? 'enclaves' : 'meters'}
+              </span>
             </div>
           </div>
 
@@ -454,21 +538,36 @@ export const AnomalyResolutionCenter: React.FC = () => {
                   </select>
                 </div>
 
-                {/* State Filter */}
-                <div>
-                  <select
-                    value={stateFilter}
-                    onChange={(e) => setStateFilter(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#050B14] px-3 py-2 text-xs text-slate-200 focus:border-[#38BDF8] focus:outline-none"
-                  >
-                    <option value="ALL">All States ({availableStates.length})</option>
-                    {availableStates.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* State (India) or Vertical (Amravati) Filter */}
+                {reportScope === 'india' ? (
+                  <div>
+                    <select
+                      value={stateFilter}
+                      onChange={(e) => setStateFilter(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-[#050B14] px-3 py-2 text-xs text-slate-200 focus:border-[#38BDF8] focus:outline-none"
+                    >
+                      <option value="ALL">All States ({availableStates.length})</option>
+                      {availableStates.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <select
+                      value={verticalFilter}
+                      onChange={(e) => setVerticalFilter(e.target.value as CaseVertical | 'ALL')}
+                      className="w-full rounded-lg border border-slate-700 bg-[#050B14] px-3 py-2 text-xs text-slate-200 focus:border-[#38BDF8] focus:outline-none"
+                    >
+                      <option value="ALL">All Verticals (3)</option>
+                      <option value="energy">Energy Substations</option>
+                      <option value="industrial">Industrial IIoT</option>
+                      <option value="civic">Civic &amp; Traffic</option>
+                    </select>
+                  </div>
+                )}
 
                 {/* Anomaly Type / Category Filter */}
                 <div>
@@ -490,14 +589,15 @@ export const AnomalyResolutionCenter: React.FC = () => {
               {/* Sort & Quick summary row */}
               <div className="mt-3 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-slate-400 flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <span>Showing <strong className="text-white font-mono">{filteredCases.length}</strong> of {cases.length} cases</span>
-                  {(searchTerm || statusFilter !== 'ALL' || severityFilter !== 'ALL' || stateFilter !== 'ALL' || typeFilter !== 'ALL') && (
+                  <span>Showing <strong className="text-white font-mono">{filteredCases.length}</strong> of {scopedCases.length} {reportScope === 'amravati' ? 'Amravati' : 'India'} reports</span>
+                  {(searchTerm || statusFilter !== 'ALL' || severityFilter !== 'ALL' || stateFilter !== 'ALL' || verticalFilter !== 'ALL' || typeFilter !== 'ALL') && (
                     <button
                       onClick={() => {
                         setSearchTerm('');
                         setStatusFilter('ALL');
                         setSeverityFilter('ALL');
                         setStateFilter('ALL');
+                        setVerticalFilter('ALL');
                         setTypeFilter('ALL');
                       }}
                       className="text-[#38BDF8] hover:underline ml-2"
@@ -606,8 +706,8 @@ export const AnomalyResolutionCenter: React.FC = () => {
                         </button>
                       </th>
                       <th className="p-3">Case ID</th>
-                      <th className="p-3">Meter ID</th>
-                      <th className="p-3">Location</th>
+                      <th className="p-3">{reportScope === 'amravati' ? 'Edge Node' : 'Meter ID'}</th>
+                      <th className="p-3">{reportScope === 'amravati' ? 'Centre / Vertical' : 'Location'}</th>
                       <th className="p-3">Anomaly Score</th>
                       <th className="p-3">Classification</th>
                       <th className="p-3">Status</th>
@@ -670,12 +770,32 @@ export const AnomalyResolutionCenter: React.FC = () => {
                               {c.meterId}
                             </td>
 
-                            {/* State / District */}
+                            {/* State / District or Amravati Locality / Vertical */}
                             <td className="p-3">
-                              <div className="font-medium text-slate-200">{c.state}</div>
-                              <div className="text-[11px] text-slate-400">
-                                {c.district} <span className="text-slate-600">({c.region})</span>
-                              </div>
+                              {reportScope === 'amravati' ? (
+                                <>
+                                  <div className="font-medium text-slate-200">{c.district}</div>
+                                  <div className="flex items-center gap-1.5 mt-0.5">
+                                    <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono uppercase border ${
+                                      c.vertical === 'industrial'
+                                        ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+                                        : c.vertical === 'civic'
+                                          ? 'bg-sky-500/10 border-sky-500/35 text-sky-300'
+                                          : 'bg-teal-500/10 border-teal-500/35 text-teal-300'
+                                    }`}>
+                                      {c.vertical ?? 'energy'}
+                                    </span>
+                                    <span className="text-[11px] text-slate-500">Amravati</span>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="font-medium text-slate-200">{c.state}</div>
+                                  <div className="text-[11px] text-slate-400">
+                                    {c.district} <span className="text-slate-600">({c.region})</span>
+                                  </div>
+                                </>
+                              )}
                             </td>
 
                             {/* Anomaly Score */}
