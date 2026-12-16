@@ -216,8 +216,10 @@ export const AnomalyResolutionDrawer: React.FC<Props> = ({ caseId, onClose, onNa
 
   if (!caseId) return null;
   if (!caseData) return (
-    <div className="fixed inset-y-0 right-0 w-[520px] bg-[#060E1A] border-l border-[#14263D] flex items-center justify-center z-50">
-      <Loader2 className="w-6 h-6 text-[#38BDF8] animate-spin" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]">
+      <div className="w-full max-w-[420px] h-48 rounded-xl bg-[#060E1A] border border-[#14263D] shadow-2xl flex items-center justify-center">
+        <Loader2 className="w-6 h-6 text-[#38BDF8] animate-spin" />
+      </div>
     </div>
   );
 
@@ -274,15 +276,22 @@ export const AnomalyResolutionDrawer: React.FC<Props> = ({ caseId, onClose, onNa
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/40 z-40 backdrop-blur-[2px]"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      {/* Centered Modal */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+        {/* Backdrop */}
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+          onClick={onClose}
+          aria-hidden="true"
+        />
 
-      {/* Drawer */}
-      <div className="fixed inset-y-0 right-0 w-full max-w-[560px] bg-[#060E1A] border-l border-[#14263D] z-50 flex flex-col shadow-2xl overflow-hidden">
+        {/* Modal Dialog */}
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Case details for ${caseData.caseId}`}
+          className="relative z-10 w-full max-w-[740px] max-h-[88vh] rounded-xl bg-[#060E1A] border border-[#14263D] flex flex-col shadow-2xl overflow-hidden"
+        >
 
         {/* ── Header ── */}
         <div className="flex-shrink-0 flex items-start justify-between p-4 border-b border-[#14263D] bg-[#060E1A]/95 backdrop-blur-md">
@@ -617,6 +626,7 @@ export const AnomalyResolutionDrawer: React.FC<Props> = ({ caseId, onClose, onNa
             {/* Bottom padding */}
             <div className="h-4" />
           </div>
+        </div>
         </div>
       </div>
 
