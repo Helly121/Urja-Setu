@@ -25,6 +25,7 @@ from sensors.civic import CivicSimulator
 from sensors.config import load_platform_config
 from sensors.control import ActuatorRegistry, FaultRegistry
 from sensors.industrial import IndustrialSimulator
+from security.audit import verify_audit_log
 
 
 def _load_platform_app_mod():
@@ -192,6 +193,123 @@ def test_rbac_tenant_isolation_across_all_roles(tmp_path: Path) -> None:
         assert client.get("/decisions", headers=_auth_hdr(tok_auditor)).status_code == 403
         assert client.get("/cases", headers=_auth_hdr(tok_auditor)).status_code == 403
         assert client.get("/kpis", headers=_auth_hdr(tok_auditor)).status_code == 403
+
+
+def test_decision_review_permissions_transitions_and_audit(tmp_path: Path) -> None:
+    app_mod = _load_platform_app_mod()
+    cfg = load_platform_config()
+    audit_path = tmp_path / "decision_audit.jsonl"
+    cfg.phase5.audit_log.path = str(audit_path)
+    app = app_mod.create_control_plane_app(
+        config=cfg,
+        db_path=tmp_path / "decision_governance.db",
+        enable_mqtt=False,
+    )
+    with TestClient(app) as client:
+        tok_admin = _login(client, "admin", "admin")
+        tok_operator = _login(client, "operator_tex", "urjasetu-tex-op")
+        wrong_role_claims = app_mod.UserClaims(
+            username="wrong_vertical_reviewer",
+            role="utility_admin",
+            allowed_verticals=["industrial"],
+            allowed_nodes=["IND-AMR-TEX01"],
+        )
+        wrong_role_token = app_mod._auth_mod.issue_user_jwt(
+            wrong_role_claims,
+            secret=app_mod._auth_mod.load_auth_secret(cfg),
+        )
+
+        proposal_response = client.post(
+            "/ingest/edge-output",
+            json=_make_edge_out(
+                key="governance-approval-1",
+                vertical="industrial",
+                node_id="IND-AMR-TEX01",
+                device_id="MTR-TEX-APPROVAL",
+                score=0.90,
+                alert=True,
+                severity="critical",
+            ),
+            headers=_auth_hdr(tok_admin),
+        )
+        assert proposal_response.status_code == 200
+        decision = proposal_response.json()["decision"]
+        decision_id = decision["decision_id"]
+        assert decision["status"] == "proposed"
+        assert decision["requires_approval"] is True
+
+        wrong_role = client.post(
+            f"/decisions/{decision_id}/approve",
+            headers=_auth_hdr(wrong_role_token),
+        )
+        assert wrong_role.status_code == 403
+        approved = client.post(
+            f"/decisions/{decision_id}/approve",
+            headers=_auth_hdr(tok_operator),
+        )
+        assert approved.status_code == 200
+        assert approved.json()["status"] == "approved"
+        assert client.post(
+            f"/decisions/{decision_id}/approve",
+            headers=_auth_hdr(tok_operator),
+        ).status_code == 400
+        assert client.post(
+            f"/decisions/{decision_id}/reject",
+            headers=_auth_hdr(tok_operator),
+        ).status_code == 400
+
+        executed = client.post(
+            f"/decisions/{decision_id}/execute",
+            headers=_auth_hdr(tok_operator),
+        )
+        assert executed.status_code == 200
+        assert executed.json()["status"] == "executed"
+        assert client.post(
+            f"/decisions/{decision_id}/execute",
+            headers=_auth_hdr(tok_operator),
+        ).status_code == 400
+
+        rejected_proposal = client.post(
+            "/ingest/edge-output",
+            json=_make_edge_out(
+                key="governance-rejection-1",
+                vertical="industrial",
+                node_id="IND-AMR-TEX01",
+                device_id="MTR-TEX-REJECTION",
+                score=0.90,
+                alert=True,
+                severity="critical",
+            ),
+            headers=_auth_hdr(tok_admin),
+        )
+        assert rejected_proposal.status_code == 200
+        rejected_id = rejected_proposal.json()["decision"]["decision_id"]
+        rejected = client.post(
+            f"/decisions/{rejected_id}/reject",
+            headers=_auth_hdr(tok_operator),
+        )
+        assert rejected.status_code == 200
+        assert rejected.json()["status"] == "rejected"
+        assert client.post(
+            f"/decisions/{rejected_id}/approve",
+            headers=_auth_hdr(tok_operator),
+        ).status_code == 400
+        assert client.post(
+            f"/decisions/{rejected_id}/execute",
+            headers=_auth_hdr(tok_operator),
+        ).status_code == 400
+
+    audit_result = verify_audit_log(audit_path)
+    assert audit_result.valid is True
+    entries = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+    assert [entry["action"] for entry in entries] == [
+        "decision_approved",
+        "decision_execution_started",
+        "decision_executed",
+        "decision_rejected",
+    ]
+    assert entries[0]["actor"] == "operator_tex"
+    assert entries[-1]["details"]["decision_id"] == rejected_id
 
 
 def test_websocket_rbac_isolation(tmp_path: Path) -> None:

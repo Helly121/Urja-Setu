@@ -287,13 +287,31 @@ def create_control_plane_app(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Decision belongs to another tenant")
         return cur
 
-    @app.post("/decisions/{decision_id}/approve", tags=["Decisions"])
+    def _require_decision_reviewer(decision_id: str, claims: UserClaims) -> dict[str, Any]:
+        cur = _require_decision_access(decision_id, claims)
+        if not claims.can_approve_decision(cur["vertical"]):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{claims.role}' cannot review decisions for '{cur['vertical']}'",
+            )
+        return cur
+
+    @app.post(
+        "/decisions/{decision_id}/approve",
+        tags=["Decisions"],
+        summary="Approve a proposed decision",
+        description=(
+            "Requires a reviewer role authorized for the decision's vertical and tenant. "
+            "Only proposed decisions can be approved; execute=true dispatches the "
+            "simulated action immediately after approval."
+        ),
+    )
     def approve_decision(
         decision_id: str,
         req: DecisionReviewRequest | None = None,
         claims: UserClaims = Depends(get_current_user),
     ) -> dict[str, Any]:
-        _require_decision_access(decision_id, claims)
+        _require_decision_reviewer(decision_id, claims)
         execute_now = bool(req.execute) if req else False
         try:
             return decision_engine.approve_decision(
@@ -305,12 +323,20 @@ def create_control_plane_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/decisions/{decision_id}/reject", tags=["Decisions"])
+    @app.post(
+        "/decisions/{decision_id}/reject",
+        tags=["Decisions"],
+        summary="Reject a proposed decision",
+        description=(
+            "Requires a reviewer role authorized for the decision's vertical and tenant. "
+            "Only proposed decisions can be rejected."
+        ),
+    )
     def reject_decision(
         decision_id: str,
         claims: UserClaims = Depends(get_current_user),
     ) -> dict[str, Any]:
-        _require_decision_access(decision_id, claims)
+        _require_decision_reviewer(decision_id, claims)
         try:
             return decision_engine.reject_decision(
                 decision_id,
@@ -320,7 +346,15 @@ def create_control_plane_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/decisions/{decision_id}/execute", tags=["Decisions"])
+    @app.post(
+        "/decisions/{decision_id}/execute",
+        tags=["Decisions"],
+        summary="Execute an approved decision",
+        description=(
+            "High-risk decisions must be approved before execution. Duplicate and "
+            "out-of-order executions are rejected; actuator effects are simulated."
+        ),
+    )
     def execute_decision(
         decision_id: str,
         claims: UserClaims = Depends(get_current_user),

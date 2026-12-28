@@ -14,7 +14,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, create_engine, select
+from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, create_engine, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from edge.schemas import EdgeOutput, NodeHeartbeat, assert_no_raw_fields
@@ -478,21 +478,31 @@ class ControlPlaneStore:
         *,
         status: str,
         actor: str,
+        expected_status: str,
         is_execution: bool = False,
     ) -> dict[str, Any] | None:
         now = datetime.now(timezone.utc)
         with self.session() as db:
+            values: dict[str, Any] = {"status": status, "updated_at": now}
+            if status in ("approved", "rejected"):
+                values["reviewed_by"] = actor
+            if is_execution and status == "executed":
+                values["executed_by"] = actor
+                values["executed_at"] = now
+            result = db.execute(
+                update(DecisionRow)
+                .where(
+                    DecisionRow.decision_id == decision_id,
+                    DecisionRow.status == expected_status,
+                )
+                .values(**values)
+            )
+            if result.rowcount != 1:
+                return None
+            db.commit()
             row = db.get(DecisionRow, decision_id)
             if row is None:
                 return None
-            row.status = status
-            row.updated_at = now
-            if is_execution:
-                row.executed_by = actor
-                row.executed_at = now
-            else:
-                row.reviewed_by = actor
-            db.commit()
             return _decision_to_dict(row)
 
     def create_or_update_case(self, data: dict[str, Any]) -> dict[str, Any]:

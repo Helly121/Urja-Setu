@@ -410,7 +410,8 @@
         "tags": [
           "Decisions"
         ],
-        "summary": "Approve Decision",
+        "summary": "Approve a proposed decision",
+        "description": "Requires a reviewer role authorized for the decision's vertical and tenant. Only proposed decisions can be approved; execute=true dispatches the simulated action immediately after approval.",
         "operationId": "approve_decision_decisions__decision_id__approve_post",
         "security": [
           {
@@ -476,7 +477,8 @@
         "tags": [
           "Decisions"
         ],
-        "summary": "Reject Decision",
+        "summary": "Reject a proposed decision",
+        "description": "Requires a reviewer role authorized for the decision's vertical and tenant. Only proposed decisions can be rejected.",
         "operationId": "reject_decision_decisions__decision_id__reject_post",
         "security": [
           {
@@ -525,7 +527,8 @@
         "tags": [
           "Decisions"
         ],
-        "summary": "Execute Decision",
+        "summary": "Execute an approved decision",
+        "description": "High-risk decisions must be approved before execution. Duplicate and out-of-order executions are rejected; actuator effects are simulated.",
         "operationId": "execute_decision_decisions__decision_id__execute_post",
         "security": [
           {
