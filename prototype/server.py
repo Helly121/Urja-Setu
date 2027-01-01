@@ -135,6 +135,12 @@ def create(
         rejected_auth += 1
         raise HTTPException(401)
 
+    def unique_fields(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("ambiguous payload")
+        return obj
+
     async def payload(req):
         data = b""
         async for chunk in req.stream():
@@ -142,7 +148,7 @@ def create(
                 raise HTTPException(413)
             data += chunk
         try:
-            obj = json.loads(data)
+            obj = json.loads(data, object_pairs_hook=unique_fields)
             if type(obj) != dict:
                 raise ValueError
             return obj
@@ -265,7 +271,11 @@ def create(
         local = role(req, "viewer", "operator") == "operator" and bool(edges)
         elapsed = int(time.monotonic() - start)
         with store.lock:
-            history = {z: list(rows) for z, rows in store.history.items()}
+            history = {
+                z: list(rows)
+                for z, rows in store.history.items()
+                if central or replay or z in edges
+            }
         if replay:
             history = {
                 z: rows[: 1 + elapsed % len(rows)]
@@ -314,7 +324,7 @@ def create(
             )
             with store.lock:
                 for z, rows in store.history.items():
-                    if rows:
+                    if rows and (central or replay or z in edges):
                         g.labels(z, source, rows[-1]["version"]).set(rows[-1][name])
         gauges = {
             name: Gauge("prototype_" + name, name, ["zone"], registry=registry)

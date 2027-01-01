@@ -349,3 +349,95 @@ def test_delayed_or_rejected_command(edge):
     edge.clock.t += 2
     edge.tick()
     assert not edge.board.mask
+
+
+@pytest.mark.parametrize("op", ["reset", "on1"])
+def test_changed_interlocks_invalidate_pending_approval(edge, op):
+    sample(edge)
+    if op == "on1":
+        sample(edge, "reset")
+        sample(edge)
+    edge.approve("virtual", edge.challenge, op)
+    edge.board.enabled = 0
+    sample(edge)
+    assert edge.last == op + " expired"
+    edge.board.enabled = 1
+    sample(edge)
+    assert not edge.board.mask and edge.pending is None
+    if op == "reset":
+        assert edge.board.fault != "ok"
+
+
+def test_manual_stop_invalidates_old_confirmation(edge):
+    start(edge)
+    sample(edge)
+    assert edge.details()["confirmed"]
+    edge.board.enabled = 0
+    sample(edge)
+    assert edge.details()["confirmed"] is None
+    assert not edge.board.mask
+
+
+def test_stop_survives_changed_interlock(edge):
+    start(edge)
+    sample(edge)
+    edge.approve("virtual", edge.challenge, "off")
+    edge.board.enabled = 0
+    sample(edge)
+    assert "off · ack" in edge.last and not edge.board.mask
+
+
+def test_storage_failure_releases_port(edge, monkeypatch):
+    closed = []
+    edge.source = "physical"
+    monkeypatch.setattr(edge.board, "close", lambda: closed.append(True))
+
+    def unavailable(*args, **kwargs):
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(edge, "log", unavailable)
+    edge.disconnect()
+    assert closed and edge.board is None and edge.last_error == "storage"
+
+
+def test_recovery_keeps_each_zone_and_hides_unconfigured_ports(tmp_path):
+    import sqlite3
+
+    app = create("virtual", KEYS, dict.fromkeys(ZONES), root=tmp_path, workers=False)
+    for edge in app.state.edges.values():
+        edge.tick()
+    store = app.state.store
+    energy = store.history["energy"][-1]
+    industrial = store.history["industrial"][-1]
+    with sqlite3.connect(store.path) as db:
+        for offset in range(1, 250):
+            ts = max(industrial["ts"], energy["ts"]) + offset
+            db.execute(
+                "INSERT INTO summaries VALUES(?,?,?)",
+                ("energy", ts, json.dumps(dict(energy, ts=ts))),
+            )
+    db.close()
+    local = create("virtual", KEYS, {"energy": None}, root=tmp_path, workers=False)
+    restored = local.state.store
+    assert len(restored.history["energy"]) == 120
+    assert restored.history["industrial"][-1] == industrial
+    with pytest.raises(ValueError, match="replay"):
+        restored.accept(industrial, "industrial", "virtual", industrial["ts"] / 1000)
+    client = TestClient(local)
+    status = client.get("/prototype/status", headers=auth("viewer")).json()
+    assert set(status["history"]) == {"energy"}
+    metrics = client.get("/prototype/metrics", headers=auth("viewer")).text
+    assert 'zone="industrial"' not in metrics
+
+
+def test_ambiguous_command_payload_cannot_approve(tmp_path):
+    app = create("virtual", KEYS, {"energy": None}, root=tmp_path, workers=False)
+    edge = app.state.edges["energy"]
+    edge.tick()
+    payload = json.dumps(dict(zone="energy", source="virtual", nonce=edge.challenge, op="reset"))
+    response = TestClient(app).post(
+        "/prototype/command",
+        content=payload[:-1] + ',"approved":false,"approved":true}',
+        headers=auth("operator"),
+    )
+    assert response.status_code == 400 and edge.pending is None

@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from contextlib import closing
+from contextlib import closing, suppress
 from typing import Literal
 
 import numpy as np
@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from security.audit import AuditLogger
 
-from .device import FIELDS, OPS, USB, Board, Virtual, encode, parse
+from .device import FIELDS, OPS, USB, ZONES, Board, Virtual, encode, parse
 from .model import ROOT, Features, contributions, directory, load
 
 
@@ -69,15 +69,20 @@ class Store:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS summaries(zone TEXT,ts INTEGER,body TEXT,PRIMARY KEY(zone,ts))"
             )
-            for zone, body in db.execute(
-                "SELECT zone,body FROM (SELECT * FROM summaries ORDER BY ts DESC LIMIT 240) ORDER BY ts"
-            ):
-                summary = Summary.model_validate_json(body)
-                if zone != summary.zone:
-                    raise ValueError("stored scope")
-                self.history.setdefault(zone, deque(maxlen=120)).append(
-                    summary.model_dump()
-                )
+            # A noisy or continuously connected zone must not evict the
+            # other zone's replay window or its duplicate timestamp guard.
+            for zone in ZONES:
+                rows = db.execute(
+                    "SELECT ts,body FROM summaries WHERE zone=? ORDER BY ts DESC LIMIT 120",
+                    (zone,),
+                ).fetchall()
+                for timestamp, body in reversed(rows):
+                    summary = Summary.model_validate_json(body)
+                    if zone != summary.zone or timestamp != summary.ts:
+                        raise ValueError("stored scope")
+                    self.history.setdefault(zone, deque(maxlen=120)).append(
+                        summary.model_dump()
+                    )
 
     def accept(self, body, zone, source, now=None):
         x = Summary.model_validate(body)
@@ -268,10 +273,14 @@ class Edge:
             self.errors += 1
             self.last = "link lost · output unknown"
             self.last_error = category
-            self.log("link lost", result=category)
             if self.source == "physical" and self.board:
-                self.board.close()
-                self.board = None
+                board, self.board = self.board, None
+                with suppress(OSError):
+                    board.close()
+            try:
+                self.log("link lost", result=category)
+            except (OSError, sqlite3.Error):
+                self.last_error = "storage"
 
     def tick(self, stopping=None):
         try:
@@ -319,6 +328,13 @@ class Edge:
             if self.frame:
                 self.reconnects += 1
             self.decision = self.expected = self.confirmed = None
+        # A prior ACK can precede its telemetry by one sample. Compare
+        # against the acknowledged mask for consecutive operator commands.
+        reviewed_mask = self.expected
+        if reviewed_mask is None and self.frame:
+            reviewed_mask = self.frame[5]
+        if self.online and self.frame[5] != state:
+            self.confirmed = None
         if self.expected is not None:
             self.confirmed = state == self.expected
             self.log(
@@ -328,9 +344,16 @@ class Edge:
         op = "ping" if self.online else "sync"
         if self.pending:
             act, at = self.pending
-            if self.online and 0 <= now - at < 1.6:
+            # Consent for starting or rearming applies only to the reviewed
+            # output, switch, sensor and interlock state. Always allow stopping.
+            unchanged = state == reviewed_mask and x[6:9] == self.frame[6:9]
+            if self.online and 0 <= now - at < 1.6 and (
+                unchanged or act in ("off", "shed")
+            ):
                 op = act
             else:
+                if self.decision and self.decision["status"] == "pending":
+                    self.decision["status"] = "expired"
                 self.log("expired", op=act)
                 self.last = act + " expired"
             self.pending = None
@@ -342,8 +365,8 @@ class Edge:
             raise ValueError("ack mismatch")
         if ack[4] == "ack" and (
             (op in ("sync", "off", "reset") and ack[5])
-            or (op == "shed" and ack[5] & 2)
-            or (op.startswith("on") and not ack[5] & int(op[-1]))
+            or (op == "shed" and ack[5] & ~(state & 1))
+            or (op.startswith("on") and ack[5] != (state | int(op[-1])))
         ):
             raise ValueError("contradictory acknowledgement")
         if op != "ping":

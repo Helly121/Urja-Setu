@@ -92,7 +92,10 @@ def run(root):
     energy.board.scene = "failure"
     assert step(energy)["rule"] == "sensor" and not energy.board.mask
     energy.board.scene = "normal"
+    # Observe healthy sensors with the trip still latched before approving reset.
+    assert step(energy)["rule"] == "sensor" and energy.frame[7] == 1
     step(energy, "reset")
+    assert step(energy)["rule"] == "ok"
     assert not energy.board.mask
     report[10] = "recovered · off"
     return report
