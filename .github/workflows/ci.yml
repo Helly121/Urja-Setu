@@ -23,7 +23,17 @@ jobs:
         run: python scripts/generate_certs.py
       - name: Run full pytest suite (Phases 1-8 + E2E Smoke)
         run: |
-          pytest src/fl_pipeline/test_fl.py tests/sensors tests/edge tests/fl_verticals tests/fl_transport tests/security tests/control_plane tests/e2e -v
+          pytest src/fl_pipeline/test_fl.py tests/sensors tests/edge tests/fl_verticals tests/fl_transport tests/security tests/control_plane tests/e2e tests/prototype -v
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install platformio==6.1.18
+      - run: python -m platformio run -d firmware
 
   frontend-web:
     name: React + TypeScript Frontend

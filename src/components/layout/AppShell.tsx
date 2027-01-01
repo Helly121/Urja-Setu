@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LivePrototype } from '../platform/LivePrototype';
 import { Lock } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -70,6 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
 
     switch (activeItem) {
+      case 'live-prototype': return <LivePrototype />;
       case 'amravati-command-center':
       case 'edge-fleet':
       case 'fleet':

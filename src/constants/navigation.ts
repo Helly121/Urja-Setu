@@ -14,7 +14,7 @@ import type { NavItem, NavItemId } from '../types';
 
 export type AmravatiSection = 'fleet' | 'decisions' | 'privacy' | 'kpis';
 
-// Clean sidebar: Landing button in Sidebar + these 10 primary views (zero sidebar badges)
+// Clean sidebar: Landing button in Sidebar + these 11 primary views (zero sidebar badges)
 export const NAV_ITEMS: NavItem[] = [
   {
     id: 'amravati-command-center',
@@ -23,6 +23,10 @@ export const NAV_ITEMS: NavItem[] = [
     section: 'CORE',
     icon: MapPin,
     description: 'Unified Amravati district Edge AI, FL cycle, Fleet, Decisions, Privacy & KPIs',
+  },
+  {
+    id: 'live-prototype', label: 'Live Prototype', shortLabel: 'Prototype', section: 'CORE', icon: Activity,
+    description: 'Local USB devices, virtual boards and approved summaries',
   },
   {
     id: 'india-grid-explorer',

@@ -2,20 +2,36 @@
 
 # ⚡ UrjaSetu: Privacy-Preserving Edge AI Fabric for Energy, Industry and Cities
 
-**PS-06 Solution — Real-time local ONNX Edge AI inference, Flower gRPC Federated Learning with Differential Privacy + X25519 Secure Aggregation, predictive maintenance, smart-city optimization, and RBAC-governed control.**
+**PS-06 · USB bench prototype, local anomaly detection, Amravati civic simulation and separate Flower learning experiments.**
 
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?logo=typescript)](https://www.typescriptlang.org)
-[![Flower FL](https://img.shields.io/badge/Federated%20Learning-Flower%201.46-purple.svg)](https://flower.ai)
+[![Flower FL](https://img.shields.io/badge/Federated%20Learning-Flower%201.32-purple.svg)](https://flower.ai)
 [![Privacy](https://img.shields.io/badge/Privacy-DP%20%2B%20X25519%20SecAgg%20%2B%20Ed25519-green.svg)](docs/THREAT_MODEL.md)
-[![Simulated Data](https://img.shields.io/badge/Telemetry-100%25%20Simulated-amber.svg)](docs/LIMITATIONS.md)
+[![Prototype](https://img.shields.io/badge/Prototype-SIL%20tested-amber.svg)](docs/VERIFICATION.md)
 
 </div>
 
 ---
 
-## Architecture Overview
+## Live Prototype
+
+Start in an activated Python 3.11 environment at the repository root with Node 22.12+ or 24.
+
+```bash
+python -m pip install -r requirements-prototype.txt
+npm ci
+npm run prototype
+```
+
+Open [Live Prototype](http://127.0.0.1:8765/#/live-prototype) and enter the local key from `.prototype/virtual-operator.key`. Both virtual boards start off. Reset the latch, wait for ok, then approve a start. Use `.prototype/viewer.key` to see summaries only. For subsequent offline launches run `python -m prototype.server virtual`. Run `python -m prototype.demo` for ten software scenarios.
+
+[Quickstart and LAN deployment](docs/QUICKSTART_HARDWARE.md) · [Wiring and physical acceptance](docs/HARDWARE_SETUP.md) · [Protocol](docs/PROTOCOL.md) · [Calibration](docs/CALIBRATION.md) · [Model operations](docs/MLOPS.md) · [Demo](docs/DEMO_GUIDE.md) · [Verification](docs/VERIFICATION.md)
+
+Both firmware images compile. Physical safety, wiring, measurements and response times still need bench verification. Physical control requires explicit USB port selection and a separate local operator key. The simulator, replay data, MQTT decisions and FL experiments have no route to the USB outputs.
+
+## Simulation architecture
 
 ```mermaid
 flowchart LR
@@ -54,7 +70,7 @@ flowchart LR
     DEC --> RBAC --> ROLES
 ```
 
-All telemetry, anomalies, machine degradation curves, traffic junctions, and actuator responses in this repository are **explicitly simulated** (`is_simulated=true`). No physical SCADA or hardware devices are attached.
+The architecture above and the following legacy quickstart use simulated telemetry and actuators. The Live Prototype service has its own source-aware storage and approval path.
 
 ---
 

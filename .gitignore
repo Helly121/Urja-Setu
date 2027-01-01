@@ -35,3 +35,11 @@ edge/models/live/
 platform/data/
 deploy/certs/
 data/cmapss/
+
+.venv/
+.prototype/
+.pio/
+.env
+mlruns/
+mlartifacts/
+.pioenv/
