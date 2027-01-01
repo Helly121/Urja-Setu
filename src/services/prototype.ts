@@ -10,23 +10,40 @@ export type Sample = {
   p95: number;
   source: string;
 };
-type Detail = {
-  nonce: string;
+export type Detail = {
+  ageMs: number | null;
+  deviceMs: number | null;
+  seq: number | null;
+  reconnects: number;
+  lastError: string | null;
+  confirmed: boolean | null;
+  until: number | null;
+  impacts: Record<string, number>;
+  events: {
+    id: number;
+    ts: string;
+    action: string;
+    op: string | null;
+    result: string | null;
+    state: number | null;
+  }[];
+  decision: { id: string; op: string; reason: string; ts: number; status: string } | null;
+  nonce: string | null;
   ack: string;
   enabled: number;
   health: number;
-  port: string;
+  port: string | null;
   online: boolean;
   samples: number;
   errors: number;
   queue: number;
   wh: number;
   gaps: number;
-  scene: string;
+  scene: string | null;
   readings: Record<string, number>;
   traces: Record<string, number[]>;
   latency: number[];
-  throughput: number;
+  throughput: number | null;
   errorRate: number;
   training: { version: string; rows: number; created: number; p95: number }[];
 };
@@ -45,14 +62,98 @@ export type Snapshot = {
   rejected: number;
   forwarded: number | null;
   networkErrors: number | null;
-  civic: { baseline: number; optimized: number };
+  denied: number;
+  fields: string[];
+  experiments: Experiment[];
+  busy: boolean;
 };
-export function summaryReport({ mode, source, history, accepted, rejected, civic, devices }: Snapshot) {
+const fields = [
+  'ts',
+  'source',
+  'state',
+  'rule',
+  'prediction',
+  'reason',
+  'severity',
+  'drift',
+  'version',
+  'p95',
+] as const;
+
+export function summaryReport({
+  mode,
+  source,
+  history,
+  accepted,
+  rejected,
+  devices,
+  experiments,
+  now,
+}: Snapshot) {
   const benchmarks = Object.entries(devices).map(([zone, d]) => ({
     zone,
     latencyMs: d.latency,
     throughput: d.throughput,
     errorRate: d.errorRate,
   }));
-  return { mode, source, history, accepted, rejected, civicSimulation: civic, benchmarks };
+  // Do not export additional server fields if the status contract grows.
+  const permitted = Object.fromEntries(
+    zones.map((zone) => [
+      zone,
+      (history?.[zone] ?? []).map((row) => Object.fromEntries(fields.map((key) => [key, row[key]]))),
+    ]),
+  );
+  return {
+    mode,
+    source,
+    history: permitted,
+    accepted,
+    rejected,
+    generated: now,
+    benchmarks,
+    experiments,
+  };
+}
+
+export type Counts = { tp: number; tn: number; fp: number; fn: number };
+type Run = { zone: string; source: 'synthetic'; ts: number; durationMs: number; testRows: number };
+export type Experiment = Run &
+  (
+    | {
+        kind: 'federation';
+        features: string[];
+        client_count: number;
+        trainRows: number;
+        rounds: (Counts & { round: number; loss: number; f1: number })[];
+      }
+    | ({ kind: 'benchmark'; latency: number[]; throughput: number } & Counts)
+  );
+export const zones = ['industrial', 'energy'] as const;
+export type Zone = (typeof zones)[number];
+export type PanelProps = {
+  data: Snapshot;
+  offline: boolean;
+  send: (path: string, body: object) => Promise<boolean>;
+};
+export function zoneState({ data, offline }: PanelProps, zone: Zone) {
+  const rows = data.history[zone] ?? [];
+  const last = rows.at(-1);
+  const device: Detail | undefined = data.devices[zone];
+  const stale =
+    offline ||
+    !last ||
+    (data.mode !== 'replay' && (data.now - last.ts > 3000 || device?.online === false));
+  return {
+    rows,
+    last,
+    device,
+    stale,
+    locked: stale || !device?.nonce || !!device.queue || data.mode === 'replay',
+  };
+}
+export function summaryCSV({ history }: Snapshot) {
+  return [
+    'zone,' + fields.join(','),
+    ...zones.flatMap((z) => (history[z] ?? []).map((r) => [z, ...fields.map((k) => r[k])].join(','))),
+  ].join('\r\n');
 }

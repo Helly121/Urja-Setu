@@ -131,10 +131,16 @@ def load(root, zone, source, version=None):
     return m, version
 
 
-def score(m, state, v):
+def contributions(m, state, v):
     center, scale = m["profiles"][state]
     z = np.abs((np.asarray(v) - center) / scale)
-    return float(z.max()), m["features"][int(z.argmax())]
+    return dict(zip(m["features"], z.tolist()))
+
+
+def score(m, state, v):
+    impacts = contributions(m, state, v)
+    reason = max(impacts, key=impacts.get)
+    return impacts[reason], reason
 
 
 def export(path, m):

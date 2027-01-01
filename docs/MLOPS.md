@@ -24,6 +24,12 @@ python -m prototype.model rollback energy --version "$PREVIOUS"
 
 Only a verified, matching profile can be selected. Restart to activate. Protect filesystem permissions and back up approved profiles locally. A checksum detects changes but does not authenticate an administrator. Review failed samples, stale status, drift, timing and version before each demo. For optional DVC use a separate synthetic-only directory with no remotes. Generate with `python -c "import json; from prototype.model import synthetic; print(json.dumps(list(synthetic('energy'))))" > synthetic-energy.json` then `dvc add synthetic-energy.json`. Never add .prototype, hardware data or physical models to DVC or Git.
 
+## Interactive virtual experiments
+
+Open Models & FL as a virtual operator. Choose one zone. Each run creates three isolated clients of that same domain, with 192 labelled training frames per client (seeds 100–102), independent validation batches and a held-out 192-frame test batch (seed 999). Four rounds of in-process FedAvg use two local epochs per round. All clients share the same public synthetic feature scaling. The CLI rehearsal runs a single round. No physical data, live profile weights or mixed-domain aggregation enter these experiments. This uses the repository's in-process server and does not demonstrate networked Flower privacy guarantees.
+
+Reports benchmarks the synthetic reference profile on the same held-out generator, measuring scoring time and confusion counts. Windows alternate 12 normal frames and 12 injected fault frames. The motor is enabled and the energy fixtures have both loads on. Synthetic faults are vibration and unstable speed for industrial, peak and unexpected consumption for energy. These intentionally distinct patterns do not estimate hardware accuracy. The latest 16 runs are saved locally in .prototype/virtual-experiments.json. The service serializes experiments and never promotes them. Live model deployment and rollback remain separate operator actions.
+
 ## Optional services
 
 In a separate Python 3.11 venv run the following from the project root. SQLAlchemy 2.0 is intentional for MLflow 2.22.2. Keep MLflow bound to loopback.

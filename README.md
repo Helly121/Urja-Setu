@@ -15,7 +15,7 @@
 
 ---
 
-## Live Prototype
+## Live Prototype · Industrial and Energy
 
 Start in an activated Python 3.11 environment at the repository root with Node 22.12+ or 24.
 
@@ -26,6 +26,8 @@ npm run prototype
 ```
 
 Open [Live Prototype](http://127.0.0.1:8765/#/live-prototype) and enter the local key from `.prototype/virtual-operator.key`. Both virtual boards start off. Reset the latch, wait for ok, then approve a start. Use `.prototype/viewer.key` to see summaries only. For subsequent offline launches run `python -m prototype.server virtual`. Run `python -m prototype.demo` for ten software scenarios.
+
+Digital twin shows board output states and local sensor traces. Scenario lab injects virtual faults. Decisions records manual review and compares board replies with subsequent telemetry. Models & FL runs separate synthetic experiments. Devices, Privacy and Reports expose service health, audit verification and summary-only downloads. The prototype has no civic data dependency.
 
 [Quickstart and LAN deployment](docs/QUICKSTART_HARDWARE.md) · [Wiring and physical acceptance](docs/HARDWARE_SETUP.md) · [Protocol](docs/PROTOCOL.md) · [Calibration](docs/CALIBRATION.md) · [Model operations](docs/MLOPS.md) · [Demo](docs/DEMO_GUIDE.md) · [Verification](docs/VERIFICATION.md)
 

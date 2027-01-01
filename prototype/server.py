@@ -17,39 +17,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CollectorRegistry, Gauge, generate_latest
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from sensors.civic import CivicSimulator
-from sensors.control import ActuatorRegistry
-from sensors.schemas import ActuatorCommand
+from security.audit import verify_audit_log
 
 from .device import SCENES, SPECIAL, ZONES, ports
+from .experiments import Experiments
 from .runtime import ROOT, Edge, Store, Summary
-
-
-def civic(step):
-    reg = ActuatorRegistry()
-    base = CivicSimulator(seed=27 + step)
-    trial = CivicSimulator(seed=27 + step, actuator_registry=reg)
-    reg.apply(
-        ActuatorCommand(
-            command_id="trial",
-            vertical="civic",
-            node_id=base.node_id,
-            device_id="JNC-RAJKAMAL",
-            command_type="update_signal_timing",
-            params={"ns_green_ratio": 0.62},
-        ),
-        now_s=0,
-    )
-
-    def queue(sim):
-        rows = sim.step(8 * 3600 + step % 180 * 60, fault_clock_s=1)
-        return next(
-            r.metrics["queue_length"] for r in rows if r.device_id == "JNC-RAJKAMAL"
-        )
-
-    return dict(baseline=queue(base), optimized=queue(trial))
 
 
 class Forward:
@@ -117,6 +92,8 @@ def create(
         else {}
     )
     sender = Forward(store, *forward) if forward and edges else None
+    experiments = Experiments(root) if mode == "virtual" else None
+    rejected_auth = 0
 
     @asynccontextmanager
     async def lifespan(app):
@@ -145,6 +122,7 @@ def create(
         )
 
     def role(req, *allowed):
+        nonlocal rejected_auth
         for name, key in keys.items():
             if secrets.compare_digest(
                 req.headers.get("authorization", "").encode(),
@@ -152,7 +130,9 @@ def create(
             ):
                 if name in allowed:
                     return name
+                rejected_auth += 1
                 raise HTTPException(403)
+        rejected_auth += 1
         raise HTTPException(401)
 
     async def payload(req):
@@ -210,19 +190,74 @@ def create(
             raise HTTPException(409, "stale or invalid")
         return {"pending": True}
 
+    @app.post("/prototype/review")
+    async def review(req: Request):
+        role(req, "operator")
+        body = await payload(req)
+        z = body.get("zone")
+        if (
+            type(z) != str
+            or z not in edges
+            or set(body) != {"zone", "source", "nonce", "decision", "answer"}
+        ):
+            raise HTTPException(403)
+        try:
+            edges[z].review(
+                body["source"], body["nonce"], body["decision"], body["answer"]
+            )
+        except ValueError:
+            raise HTTPException(409, "decision expired")
+        return {"pending": body["answer"] == "approve"}
+
+    @app.post("/prototype/experiment")
+    async def experiment(req: Request):
+        role(req, "operator")
+        body = await payload(req)
+        if (
+            experiments is None
+            or set(body) != {"zone", "kind"}
+            or body["zone"] not in ZONES
+            or body["kind"] not in ("federation", "benchmark")
+        ):
+            raise HTTPException(403)
+        try:
+            return await run_in_threadpool(experiments.run, body["zone"], body["kind"])
+        except RuntimeError:
+            raise HTTPException(409, "experiment unavailable")
+
+    @app.get("/prototype/integrity")
+    def integrity(req: Request):
+        role(req, "operator")
+        results = {}
+        for z, e in edges.items():
+            # Verify an append-only snapshot without holding the actuator lock.
+            try:
+                check = verify_audit_log(e.audit.path)
+                results[z] = dict(
+                    valid=check.valid and check.entries_checked > 0,
+                    entries=check.entries_checked,
+                    brokenAt=check.broken_at_index,
+                )
+            except (OSError, ValueError, AttributeError):
+                results[z] = dict(valid=False, entries=0, brokenAt=None)
+        return results
+
     @app.post("/prototype/scenario")
     async def scenario(req: Request):
         role(req, "operator")
         body = await payload(req)
         z = body.get("zone")
         if (
-            mode != "virtual"
+            set(body) - {"zone", "scene", "seconds"}
+            or type(body.get("seconds", 0)) != int
+            or body.get("seconds", 0) not in (0, 10, 30, 60)
+            or mode != "virtual"
             or type(z) != str
             or z not in edges
             or body.get("scene") not in SCENES + SPECIAL[z]
         ):
             raise HTTPException(403)
-        edges[z].board.scene = body["scene"]
+        edges[z].set_scene(body["scene"], body.get("seconds", 0))
         return {"virtual": True}
 
     @app.get("/prototype/status")
@@ -247,6 +282,10 @@ def create(
             history=history,
             devices={z: e.details() for z, e in edges.items()} if local else {},
             ports=ports() if local and mode == "physical" else [],
+            denied=rejected_auth,
+            experiments=list(experiments.records) if local and experiments else [],
+            busy=bool(local and experiments and experiments.lock.locked()),
+            fields=list(Summary.model_fields),
             cpu=psutil.cpu_percent(interval=0.05),
             memory=psutil.Process().memory_info().rss // 1048576,
             uptime=elapsed,
@@ -254,7 +293,6 @@ def create(
             rejected=store.rejected,
             forwarded=sender.count if sender else None,
             networkErrors=sender.errors if sender else None,
-            civic=civic(elapsed // 5),
         )
 
     @app.get("/prototype/metrics")

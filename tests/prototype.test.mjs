@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { summaryReport } from '../src/services/prototype.ts';
-import { Trend } from '../src/components/platform/LivePrototype.tsx';
+import { summaryCSV, summaryReport, zoneState } from '../src/services/prototype.ts';
+import { Trend } from '../src/components/platform/prototype/Twin.tsx';
 import { resolveHashRoute } from '../src/constants/navigation.ts';
 
 test('prototype route and accessible history render', () => {
@@ -18,6 +18,7 @@ test('prototype route and accessible history render', () => {
 });
 test('export excludes local readings, approval tokens and ports', () => {
   const data = {
+    history: { energy: [{ source: 'virtual', readings: { ma: 97 }, nonce: 'secret' }] },
     devices: {
       energy: {
         readings: { ma: 97 },
@@ -31,4 +32,34 @@ test('export excludes local readings, approval tokens and ports', () => {
   const report = JSON.stringify(summaryReport(data));
   assert.doesNotMatch(report, /secret|COM4|readings|97/);
   assert.match(report, /latencyMs/);
+});
+
+test('stale frames, replay and viewer access lock hardware buttons', () => {
+  const data = {
+    now: 4500,
+    mode: 'physical',
+    history: { industrial: [{ ts: 4000 }] },
+    devices: { industrial: { nonce: 'token', online: true, queue: 0 } },
+  };
+  const state = () => zoneState({ data, offline: false }, 'industrial');
+  assert.equal(state().locked, false);
+  data.now = 8000;
+  assert.equal(state().locked, true);
+  data.mode = 'replay';
+  assert.equal(state().locked, true);
+  data.mode = 'physical';
+  data.now = 4400;
+  data.devices = {};
+  assert.equal(state().locked, true);
+});
+
+test('CSV exports only fixed summary fields for the two zones', () => {
+  const csv = summaryCSV({
+    history: {
+      industrial: [{ source: 'virtual', ts: 100, readings: { temp_c: 31 }, nonce: 'secret' }],
+      unknown: [{ ts: 900 }],
+    },
+  });
+  assert.match(csv, /industrial,100,virtual/);
+  assert.doesNotMatch(csv, /secret|temp_c|unknown|900/);
 });

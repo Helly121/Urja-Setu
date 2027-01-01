@@ -14,8 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from security.audit import AuditLogger
 
-from .device import Board, FIELDS, OPS, USB, Virtual, encode, parse
-from .model import ROOT, Features, directory, load, score
+from .device import FIELDS, OPS, USB, Board, Virtual, encode, parse
+from .model import ROOT, Features, contributions, directory, load
 
 
 class Summary(BaseModel):
@@ -110,7 +110,10 @@ class Edge:
             root,
             clock,
         )
-        self.board: Board | None = Virtual(zone, clock) if source == "virtual" else None
+        self.board: Board | None = (
+            Virtual(zone, self.elapsed) if source == "virtual" else None
+        )
+        self.last_error = None
         self.audit = AuditLogger(root / f"{source}-{zone}.log")
         self.db = root / (source + ".db")
         with closing(sqlite3.connect(self.db)) as db, db:
@@ -126,7 +129,15 @@ class Edge:
         self.times = deque(maxlen=512)
         self.warnings = deque(maxlen=60)
         self.frame = self.pending = self.challenge = None
-        self.previous_rule = None
+        self.previous_state = None
+        self.prior_challenge = None
+        self.events = deque(maxlen=50)
+        self.impacts = {}
+        self.decision = None
+        self.expected = None
+        self.confirmed = None
+        self.until = None
+        self.reconnects = 0
         self.last = "waiting for sync"
         self.errors = self.samples = self.gaps = 0
         self.online = False
@@ -137,26 +148,105 @@ class Edge:
                 json.loads(line) for line in h.read_text().splitlines()[-8:]
             ]
 
+    def elapsed(self):
+        # A wall-clock correction must never extend a command grant or heartbeat.
+        return time.monotonic() if self.clock is time.time else self.clock()
+
     def log(self, action, **info):
-        self.audit.append(
-            actor=self.zone,
-            action=action,
-            fl_round=0,
-            checksum=self.version,
-            details=dict(source=self.source, **info),
+        with self.lock:
+            entry = self.audit.append(
+                actor=self.zone,
+                action=action,
+                fl_round=0,
+                checksum=self.version,
+                details=dict(source=self.source, **info),
+            )
+            self.events.appendleft(
+                dict(
+                    id=entry["index"],
+                    ts=entry["ts"],
+                    action=action,
+                    op=info.get("op"),
+                    result=info.get("result"),
+                    state=info.get("state"),
+                )
+            )
+
+    def set_scene(self, scene, seconds):
+        with self.lock:
+            if self.source != "virtual":
+                raise ValueError("virtual only")
+            self.board.scene = scene
+            self.until = (
+                self.elapsed() + seconds if seconds and scene != "normal" else None
+            )
+            self.log("scenario", result=scene)
+
+    def recommend(self, summary):
+        # Recommendations can only remove power. An episode ends when its
+        # warning clears or the output configuration changes.
+        if summary.rule != "ok" or summary.prediction != "warning" or not summary.state:
+            self.decision = None
+            return
+        op = "shed" if self.zone == "energy" and summary.state & 2 else "off"
+        if self.decision and self.decision["state"] == summary.state:
+            return
+        self.decision = dict(
+            id=secrets.token_hex(12),
+            op=op,
+            reason=summary.reason,
+            state=summary.state,
+            ts=summary.ts,
+            status="open",
         )
+        self.log("recommended", op=op, result=summary.reason)
+
+    def fresh(self, nonce):
+        # Overlap refreshes to tolerate a polling interval. Any use, state
+        # transition or new handshake invalidates the entire grant.
+        now = self.elapsed()
+        if (
+            not self.online
+            or not self.challenge
+            or self.pending
+            or not 0 <= now - self.received <= 1.6
+        ):
+            return False
+        if nonce == self.challenge:
+            return 0 <= now - self.issued <= 6
+        return bool(
+            self.prior_challenge
+            and nonce == self.prior_challenge[0]
+            and 0 <= now - self.prior_challenge[1] <= 6
+        )
+
+    def review(self, source, nonce, decision, answer):
+        with self.lock:
+            d = self.decision
+            if (
+                source != self.source
+                or not d
+                or d["id"] != decision
+                or d["status"] != "open"
+                or not self.fresh(nonce)
+                or answer not in ("approve", "decline")
+            ):
+                self.log("review rejected")
+                raise ValueError("inactive decision")
+            if answer == "approve":
+                self.approve(source, nonce, d["op"])
+                d["status"] = "pending"
+            else:
+                self.log("declined", op=d["op"])
+                d["status"] = "declined"
+                self.challenge = None
 
     def approve(self, source, nonce, op):
         with self.lock:
             if (
                 source != self.source
                 or op not in OPS[self.zone]
-                or not self.online
-                or not self.challenge
-                or nonce != self.challenge
-                or self.pending
-                or self.clock() - self.received > 1.6
-                or not 0 <= self.clock() - self.issued <= 6
+                or not self.fresh(nonce)
             ):
                 self.log("rejected")
                 raise ValueError("stale or invalid")
@@ -167,22 +257,28 @@ class Edge:
                 raise ValueError("interlocked")
             self.log("approved", op=op, seq=self.frame[3], boot=self.frame[2])
             self.challenge = None
-            self.pending = (op, self.clock())
+            self.pending = (op, self.elapsed())
             self.last = op + " pending"
 
-    def disconnect(self):
+    def disconnect(self, category="transport"):
         with self.lock:
             self.online = False
+            self.decision = self.expected = self.confirmed = None
             self.challenge = self.pending = None
             self.errors += 1
             self.last = "link lost · output unknown"
-            self.log("link lost")
+            self.last_error = category
+            self.log("link lost", result=category)
             if self.source == "physical" and self.board:
                 self.board.close()
                 self.board = None
 
     def tick(self, stopping=None):
         try:
+            if self.until and self.elapsed() >= self.until:
+                with self.lock:
+                    if self.until and self.elapsed() >= self.until:
+                        self.set_scene("normal", 0)
             if self.board is None:
                 self.board = USB(self.port)
             x = parse(self.board.read(), self.zone)
@@ -196,11 +292,19 @@ class Edge:
             TypeError,
             RecursionError,
             OverflowError,
-        ):
-            self.disconnect()
+        ) as exc:
+            # Only persist a closed diagnostic category, never a packet or exception text.
+            category = (
+                "storage"
+                if isinstance(exc, sqlite3.Error)
+                else "transport"
+                if isinstance(exc, OSError)
+                else "protocol"
+            )
+            self.disconnect(category)
 
     def process(self, x, stopping):
-        now = self.clock()
+        now = self.elapsed()
         _, zone, boot, seq, t, state, enabled, health, rule, values = x
         if self.frame and boot == self.frame[2]:
             if seq <= self.frame[3] or t <= self.frame[4]:
@@ -211,6 +315,16 @@ class Edge:
                 self.online = False
         else:
             self.online = False
+        if not self.online:
+            if self.frame:
+                self.reconnects += 1
+            self.decision = self.expected = self.confirmed = None
+        if self.expected is not None:
+            self.confirmed = state == self.expected
+            self.log(
+                "telemetry match" if self.confirmed else "output changed", state=state
+            )
+            self.expected = None
         op = "ping" if self.online else "sync"
         if self.pending:
             act, at = self.pending
@@ -233,6 +347,10 @@ class Edge:
         ):
             raise ValueError("contradictory acknowledgement")
         if op != "ping":
+            self.expected = ack[5] if ack[4] == "ack" else None
+            self.confirmed = None
+            if self.decision and self.decision["status"] == "pending":
+                self.decision["status"] = ack[4]
             self.last = f"{op} · {ack[4]} · mask {ack[5]}"
             self.log("response", op=op, result=ack[4], state=ack[5], boot=boot, seq=seq)
         if op in ("sync", "ping") and ack[4] != "ack":
@@ -240,18 +358,19 @@ class Edge:
         self.received = now
         self.frame = x
         self.online = True
-        if (
-            not self.challenge
-            or op == "sync"
-            or now - self.issued > 5
-            or (self.previous_rule != rule)
-        ):
+        snapshot = (state, enabled, health, rule)
+        unchanged = self.challenge and op == "ping" and snapshot == self.previous_state
+        if not unchanged or now - self.issued >= 4:
+            self.prior_challenge = (self.challenge, self.issued) if unchanged else None
             self.challenge = secrets.token_hex(16)
             self.issued = now
-        self.previous_rule = rule
+        self.previous_state = snapshot
         self.samples += 1
-        with closing(sqlite3.connect(self.db)) as db, db:
-            db.execute("INSERT INTO samples VALUES(?,?,?)", (zone, now, json.dumps(x)))
+        timestamp = self.clock()
+        with self.store.lock, closing(sqlite3.connect(self.db)) as db, db:
+            db.execute(
+                "INSERT INTO samples VALUES(?,?,?)", (zone, timestamp, json.dumps(x))
+            )
         v = self.features.extract(x)
         for name, value in zip(FIELDS[zone], values):
             if name in self.traces:
@@ -262,16 +381,19 @@ class Edge:
         reason = "none"
         prediction = "unavailable"
         z = 0.0
+        self.impacts = {}
         if v is not None and self.model:
             start = time.perf_counter_ns()
-            z, reason = score(self.model, state, v)
+            self.impacts = contributions(self.model, state, v)
+            reason = max(self.impacts, key=self.impacts.get)
+            z = self.impacts[reason]
             self.times.append((time.perf_counter_ns() - start) / 1e6)
             prediction = "warning" if z >= 4 else "normal"
             self.warnings.append(z >= 4)
         summary = Summary(
             zone=zone,
             source=self.source,
-            ts=int(now * 1000),
+            ts=int(timestamp * 1000),
             state=state,
             rule=rule,
             prediction=prediction,
@@ -281,13 +403,28 @@ class Edge:
             version=self.version,
             p95=float(np.percentile(self.times, 95)) if self.times else 0.0,
         )
-        self.store.accept(summary.model_dump(), zone, self.source, now)
+        self.store.accept(summary.model_dump(), zone, self.source, timestamp)
+        self.recommend(summary)
 
     def details(self):
         with self.lock:
-            valid = self.online and self.clock() - self.received < 2.5
+            valid = self.online and self.elapsed() - self.received < 2.5
             return dict(
                 online=valid,
+                lastError=self.last_error,
+                events=list(self.events),
+                impacts=self.impacts if valid else {},
+                decision=dict(self.decision) if self.decision and valid else None,
+                confirmed=self.confirmed if valid else None,
+                seq=self.frame[3] if self.frame else None,
+                deviceMs=self.frame[4] if self.frame else None,
+                ageMs=round(1000 * (self.elapsed() - self.received))
+                if self.frame
+                else None,
+                reconnects=self.reconnects,
+                until=round((self.clock() + self.until - self.elapsed()) * 1000)
+                if self.until
+                else None,
                 nonce=self.challenge if valid else None,
                 port=self.port,
                 ack=self.last,

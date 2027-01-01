@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { NavItemId, NavSection } from '../../types';
 import type { UserRole } from '../../types/platform';
-import { NAV_ITEMS } from '../../constants/navigation';
+import { SHELL_ITEMS } from '../../constants/navigation';
 import { isNavAllowedForRole } from '../../services/rbac';
 import { UrjaSetuLogo } from '../common/UrjaSetuLogo';
 
@@ -83,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Categorized Navigation Links */}
       <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-4">
         {sections.map((section) => {
-          const sectionItems = NAV_ITEMS.filter(
+          const sectionItems = SHELL_ITEMS.filter(
             (item) => item.section === section && isNavAllowedForRole(item.id, role),
           );
           if (sectionItems.length === 0) return null;

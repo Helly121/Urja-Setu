@@ -5,30 +5,10 @@ import secrets
 import tempfile
 from pathlib import Path
 
-import numpy as np
 from fastapi.testclient import TestClient
 
-from src.fl_pipeline.client import DiscomClient
-from src.fl_pipeline.server import FederatedServer
-
-from .server import ZONES, civic, create
-
-
-def energy_round():
-    rng = np.random.default_rng(27)
-
-    def batch():
-        x = rng.normal(size=(96, 4)).astype(np.float32)
-        return {"X": x, "y": (x[:, 1] > 1).astype(np.float32)}
-
-    clients = [
-        DiscomClient(
-            str(i), "Amravati", "energy", batch(), batch(), input_dim=4, seed=i
-        )
-        for i in range(2)
-    ]
-    result = FederatedServer(clients, batch(), input_dim=4).run_round(1, local_epochs=1)
-    return {k: result[k] for k in ("algorithm", "client_count", "round")}
+from .experiments import federation
+from .server import ZONES, create
 
 
 def run(root):
@@ -105,8 +85,10 @@ def run(root):
     rejected = [ingest(), hub.post("/prototype/command", json={}).status_code]
     assert rejected == [422, 401]
     report[7] = rejected
-    report[8] = energy_round()
-    report[9] = civic(0)
+    report[8] = federation("energy", 1)
+    energy.board.scene = "overcurrent"
+    assert step(energy)["rule"] == "current" and not energy.board.mask
+    report[9] = "current trip · both outputs off"
     energy.board.scene = "failure"
     assert step(energy)["rule"] == "sensor" and not energy.board.mask
     energy.board.scene = "normal"

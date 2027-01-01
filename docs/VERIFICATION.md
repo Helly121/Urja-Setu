@@ -1,12 +1,12 @@
 # PS-06 software verification
 
-Base 7162a60 on Windows, Python 3.11.16, Node 24.13.0, npm 11.6.2. No boards attached. No claim of physical safety, achieved device sampling rates, hardware accuracy, field performance, production security, differential privacy or secure aggregation from these checks.
+Base 7162a60 on Windows, Python 3.11.4 (initial baseline on 3.11.16), Node 24.13.0, npm 11.6.2. No boards attached. No claim of physical safety, achieved device sampling rates, hardware accuracy, field performance, production security, differential privacy or secure aggregation from these checks.
 
 ## Repository audit and baseline
 
 Reviewed the tracked project layout, CI, deployment, docs, tests, navigation and simulation fallback, Python sensors, feature and ONNX paths, Flower clients and orchestration, MQTT routing, control-plane storage, governance, credentials and audit. The existing sensor models target grid and industrial simulation ranges. platform/database.py and ingest.py mark records simulated. The existing MQTT actuator topic and browser replay credentials cannot authorize USB. The legacy Raspberry Pi porting guide described a conceptual actuator bridge unsuitable for this bench. Keep simulation endpoints and demo credentials isolated from any physical network.
 
-The implementation uses separate FastAPI processes with same-origin polling and source-specific SQLite stores. It reuses the React shell, chained security/audit.py, civic simulator and in-process FL code. It deliberately excludes USB from the old MQTT, WebSocket, simulated decision and Flower control paths. Existing civic routes and replay fixtures remain. The two physical zones never aggregate their weights together.
+The implementation uses separate FastAPI processes with same-origin polling and source-specific SQLite stores. It reuses the React shell, chained security/audit.py and in-process FL code. It deliberately excludes USB from the old MQTT, WebSocket, simulated decision and Flower control paths. Existing civic routes and replay fixtures remain. The prototype performs no civic inference or presentation. Its independent navigation entry leaves the original navigation list intact. The final diff against 7162a60 contains no civic or Amravati implementation or test changes. The two physical zones never aggregate their weights together.
 
 - Original npm tests passed 16/16 and production build passed with chunk-size warning.
 - Default Python 3.14 environment lacked dependencies, causing 10 collection errors. The original requirements were unsatisfiable due to amqtt and Flower Typer bounds. SQLAlchemy was imported without a direct requirement. Selected amqtt 0.11.3, Flower 1.32.0 and SQLAlchemy 2.0.59. Python 3.11 then showed 6 pre-existing collection errors from inheriting nn.Module when PyTorch was absent. Fixed the guard. All 55 original Python tests passed. No PyTorch installation required.
@@ -17,17 +17,19 @@ The implementation uses separate FastAPI processes with same-origin polling and 
 | Check | Observed result |
 |---|---|
 | `python -m pip check` | No broken requirements |
-| `python -m pytest tests src/fl_pipeline/test_fl.py -q` after installing requirements.txt and running `python scripts/generate_certs.py` | 77 passed, 0 failed, 51.15 s. One Starlette TestClient deprecation warning |
-| `npm test` | 18 passed, 0 failed |
+| `python -m pytest tests src/fl_pipeline/test_fl.py -q` after installing requirements.txt and running `python scripts/generate_certs.py` | 90 passed, 0 failed, 74.25 s. One Starlette TestClient deprecation warning |
+| `npm test` | 20 passed, 0 failed |
 | `node --import tsx --test src/views/amravati/graph.test.mjs` | 3 passed, 0 failed |
 | `npm run lint` | 0 errors, 17 warnings in existing files |
 | `npm run build` | TypeScript and Vite passed. Existing large bundle warning |
-| `python -m scripts.prototype_browser` after installing playwright | 1 passed in headless Edge. On Linux install Chromium via playwright first |
-| `python -m prototype.demo` | 10 scenario steps completed. Stop ACK mask 0, shed ACK mask 1, 3 isolated samples, duplicate 422 and unauthorized 401, two synthetic energy clients, modeled queue 22.4 vs 12.3 |
+| `python -m scripts.prototype_browser` after installing playwright | 2 consecutive passes in headless Edge. On Linux install Chromium via playwright first |
+| `python -m prototype.demo` | 10 scenario steps completed. Stop ACK mask 0, shed ACK mask 1, 3 isolated samples, duplicate 422 and unauthorized 401, three synthetic energy clients, overcurrent trip with both outputs off |
 | `python -m platformio run -d firmware` in separate PlatformIO 6.1.18 environment | 2 succeeded, 0 failed. Industrial RAM 22,572 B, flash 299,789 B. Energy RAM 21,984 B, flash 291,533 B. OneWire extra-token warnings |
 | Optional MLflow 2.22.2 local SQLite | Registered synthetic-industrial version 1. SQLAlchemy 2.1 initially failed the MLflow import, fixed with 2.0.x |
 
-The 22 prototype Python tests include strict wire framing and identity, a mocked pyserial port, reboot/link cases, stale, duplicate and unsupported tickets, manual cutoff, watchdog, rejection, loss of ACK, malformed input, sensor failures, thermal, stall and current trips, shutdown, recovery, scoped API, replay, privacy rejection, partition and fresh sync, verified loopback TLS, ONNX parity, corrupted profile rejection, local candidate selection and rollback. Physical-schema fixtures use synthetic data and temporary storage. Browser coverage runs the built React app against two virtual workers, checks charts, confirms reset/start/stop ACKs and a vibration alert, then signs in as viewer and checks raw and control elements are absent.
+The 35 prototype Python tests include strict wire framing and identity, a mocked pyserial port, reboot/link cases, stale, duplicate and unsupported tickets, manual cutoff, watchdog, rejection, loss of ACK, malformed input, sensor failures, thermal, stall and current trips, shutdown, recovery, scoped API, replay, privacy rejection, partition and fresh sync, verified loopback TLS, ONNX parity, corrupted profile rejection, local candidate selection and rollback. Physical-schema fixtures use synthetic data and temporary storage. Browser coverage runs the built React app against two virtual workers, checks charts, confirms motor stop and energy shedding through the review workflow and subsequent output telemetry, verifies audit chains, runs synthetic training and benchmarking, downloads JSON and checks the 390 px mobile layout and viewer restrictions. Extra cases cover expired and consumed challenges, decline, timed fault recovery, explicit job isolation, audit corruption, domain separation and CSV export.
+
+An earlier browser run lost its virtual link during startup and safely resynchronized off. The underlying cause was not isolated. We separated elapsed deadlines from wall-clock timestamps, serialized local SQLite writes and added closed error categories. A new test checks watchdog and challenge expiry against elapsed time. Two fresh browser runs then passed.
 
 ## Local ONNX microbenchmark
 
