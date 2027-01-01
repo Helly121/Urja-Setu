@@ -1,0 +1,9 @@
+scrape_configs:
+  - job_name: urjasetu-local
+    scrape_interval: 5s
+    metrics_path: /prototype/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/urja-viewer
+    static_configs:
+      - targets: ['127.0.0.1:8765']

@@ -15,7 +15,7 @@ except ImportError:
     HAS_TORCH = False
 
 
-class TorchAnomalyModel(nn.Module):
+class TorchAnomalyModel(nn.Module if HAS_TORCH else object):
     """Deep Multi-Layer Perceptron for electricity theft and grid anomaly detection."""
     def __init__(self, input_dim: int = 30):
         super().__init__()

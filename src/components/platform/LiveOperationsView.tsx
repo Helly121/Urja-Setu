@@ -1,3 +1,4 @@
+import { usePanelLoad } from './usePanelLoad';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Radio, AlertTriangle, Zap, Factory, Building2, Play } from 'lucide-react';
 import type { AuthSession, PlatformAlert, Vertical } from '../../types/platform';
@@ -51,22 +52,20 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
 }) => {
   const [alerts, setAlerts] = useState<PlatformAlert[]>([]);
   const [verticalFilter, setVerticalFilter] = useState<Vertical | 'all'>('all');
-  const [wsState, setWsState] = useState<'connecting' | 'connected' | 'replay'>('connecting');
+  const [wsState, setWsState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
   const [injectMsg, setInjectMsg] = useState<string | null>(null);
 
-  const loadAlerts = useCallback(async () => {
+  const loadAlerts = useCallback(async (signal: AbortSignal) => {
     const res = await fetchAlerts(session);
+    if (signal.aborted) return;
     if (res.isReplayMode) onReplayDetected();
     setAlerts(filterItemsBySession(res.data.alerts, session));
   }, [session, onReplayDetected]);
 
-  useEffect(() => {
-    void loadAlerts();
-  }, [loadAlerts]);
+  const { loading, failed, refresh } = usePanelLoad(loadAlerts);
 
   useEffect(() => {
     if (session.isReplayMode || typeof WebSocket === 'undefined') {
-      setWsState('replay');
       return;
     }
     let active = true;
@@ -78,6 +77,7 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
       };
       ws.onmessage = (ev) => {
         try {
+          if (!active) return;
           const msg = JSON.parse(String(ev.data)) as { type: string; data: PlatformAlert };
           if ((msg.type === 'alert' || msg.type === 'edge_output') && msg.data?.device_id) {
             setAlerts((prev) => [msg.data, ...prev].slice(0, 60));
@@ -87,13 +87,13 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
         }
       };
       ws.onerror = () => {
-        if (active) setWsState('replay');
+        if (active) setWsState('offline');
       };
       ws.onclose = () => {
-        if (active) setWsState('replay');
+        if (active) setWsState('offline');
       };
     } catch {
-      setWsState('replay');
+      queueMicrotask(() => { if (active) setWsState('offline'); });
     }
     return () => {
       active = false;
@@ -108,16 +108,20 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
         (session.allowedNodes.includes('*') || session.allowedNodes.includes(p.node_id))),
   );
 
-  const handleInjectPreset = async (preset: (typeof FAULT_PRESETS)[number]) => {
+  const handleInjectPreset = async (timestamp: string, preset: (typeof FAULT_PRESETS)[number]) => {
     const res = await injectFaultApi(session, { ...preset, duration: 120 });
+    if (!res.ok) {
+      setInjectMsg('Fault request unconfirmed. Check simulator status before retrying.');
+      return;
+    }
     if (res.isReplayMode) {
       onReplayDetected();
       const syntheticAlert: PlatformAlert = {
-        idempotency_key: `sim-${Date.now()}`,
+        idempotency_key: `sim-${preset.device_id}-${timestamp}`,
         vertical: preset.vertical,
         node_id: preset.node_id,
         device_id: preset.device_id,
-        ts: new Date().toISOString(),
+        ts: timestamp,
         anomaly_score: 0.91,
         severity: 'critical',
         health_score: 9.0,
@@ -131,7 +135,7 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
     } else {
       setInjectMsg(`Injected ${preset.fault} on ${preset.device_id} via Phase 6 Control API.`);
       setTimeout(() => {
-        void loadAlerts();
+        refresh();
       }, 600);
     }
   };
@@ -146,6 +150,9 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
     return <Building2 className="w-3.5 h-3.5 text-[#B8FF65]" />;
   };
 
+  if (failed) return <p role="alert">Data unavailable. Check your access. <button onClick={refresh}>Retry</button></p>;
+  if (loading) return <p role="status">Loading…</p>;
+
   return (
     <div className="h-full overflow-y-auto p-6 space-y-5 bg-[#050B14]">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -154,7 +161,7 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
             <Radio className="w-4 h-4" />
             <span>
               WebSocket Event Stream •{' '}
-              {wsState === 'connected' ? 'CONNECTED (/ws/stream)' : 'REPLAY STREAM MODE'}
+              {session.isReplayMode ? 'REPLAY STREAM MODE' : wsState.toUpperCase()}
             </span>
           </div>
           <h1 className="text-xl font-display font-bold text-white mt-1">
@@ -208,7 +215,7 @@ export const LiveOperationsView: React.FC<LiveOperationsViewProps> = ({
             <button
               key={p.device_id + p.fault}
               type="button"
-              onClick={() => void handleInjectPreset(p)}
+              onClick={() => void handleInjectPreset(new Date().toISOString(), p)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0D223B] hover:bg-[#133054] border border-[#244A77] text-xs font-mono text-[#38BDF8]"
             >
               <Play className="w-3 h-3" />

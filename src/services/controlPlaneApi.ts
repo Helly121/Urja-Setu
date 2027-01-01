@@ -11,7 +11,7 @@ import type {
   PrivacyLedgerVertical,
   Vertical,
 } from '../types/platform';
-import { ALL_ROLE_ACCOUNTS } from './rbac';
+import { ALL_ROLE_ACCOUNTS, ROLE_BADGE_LABELS } from './rbac';
 import {
   ATTACK_RESULTS,
   REPLAY_ALERTS,
@@ -40,6 +40,19 @@ export interface ApiResult<T> {
   isReplayMode: boolean;
 }
 
+export function isAuthSession(value: unknown): value is AuthSession {
+  if (!value || typeof value !== 'object') return false;
+  const session = value as Partial<AuthSession>;
+  const strings = (v: unknown) => Array.isArray(v) && v.every(item => typeof item === 'string');
+  return typeof session.username === 'string' && !!session.username.trim()
+    && typeof session.accessToken === 'string' && !!session.accessToken.trim()
+    && typeof session.role === 'string' && Object.hasOwn(ROLE_BADGE_LABELS, session.role)
+    && typeof session.isReplayMode === 'boolean'
+    && strings(session.allowedVerticals) && strings(session.allowedNodes)
+    && typeof session.selectedVertical === 'string'
+    && ['energy', 'industrial', 'civic', 'all'].includes(session.selectedVertical);
+}
+
 export async function loginToControlPlane(
   username: string,
   password: string,
@@ -54,6 +67,7 @@ export async function loginToControlPlane(
       body: JSON.stringify({ username, password }),
     });
   } catch (err) {
+
     const preset = ALL_ROLE_ACCOUNTS.find((a) => a.username === username);
     if (!preset || preset.password !== password) {
       throw err instanceof Error ? err : new Error('Control plane unreachable and credentials unknown');
@@ -68,28 +82,6 @@ export async function loginToControlPlane(
       selectedVertical,
     };
   }
-
-  if (!resp.ok) {
-    const detail = await resp.text();
-    throw new Error(`Authentication failed (${resp.status}): ${detail}`);
-  }
-  const body = (await resp.json()) as {
-    access_token: string;
-    username: string;
-    role: AuthSession['role'];
-    allowed_verticals: string[];
-    allowed_nodes: string[];
-  };
-  return {
-    accessToken: body.access_token,
-    username: body.username,
-    role: body.role,
-    allowedVerticals: body.allowed_verticals,
-    allowedNodes: body.allowed_nodes,
-    isReplayMode: false,
-    selectedVertical,
-  };
-}
 
 async function fetchJsonWithFallback<T>(
   path: string,
@@ -115,7 +107,7 @@ async function fetchJsonWithFallback<T>(
     }
     return { data: (await resp.json()) as T, isReplayMode: false };
   } catch (err) {
-    if (err instanceof Error && err.message.startsWith('HTTP 4')) {
+    if (init?.method === 'POST' || (err instanceof Error && err.message.startsWith('HTTP 4'))) {
       throw err;
     }
     return { data: fallbackFn(), isReplayMode: true };
@@ -261,6 +253,7 @@ export async function injectFaultApi(
   payload: { vertical: Vertical; node_id: string; device_id: string; fault: string; duration: number },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: boolean; isReplayMode: boolean }> {
+  if (session.isReplayMode) return { ok: true, isReplayMode: true };
   try {
     const resp = await fetchImpl(`${API_BASE_URL}/sensors/inject`, {
       method: 'POST',
@@ -273,7 +266,7 @@ export async function injectFaultApi(
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return { ok: true, isReplayMode: false };
   } catch {
-    return { ok: true, isReplayMode: true };
+    return { ok: false, isReplayMode: false };
   }
 }
 

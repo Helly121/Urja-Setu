@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prototype:wifi": "npm run build && python -m prototype.server virtual --virtual-wifi",
+    "prototype": "npm run build && python -m prototype.server virtual",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { usePanelLoad } from './usePanelLoad';
+import React, { useState, useCallback } from 'react';
 import { Factory, Wrench, Gauge, Thermometer, Activity, CheckCircle2 } from 'lucide-react';
 import type { AuthSession, IndustrialMachineTwin, PlatformAlert, PlatformDecision } from '../../types/platform';
 import { MULTI_VERTICAL_RESULTS, REPLAY_INDUSTRIAL_TWINS } from '../../data/replaySnapshot';
@@ -38,8 +39,9 @@ export const IndustrialHealthView: React.FC<IndustrialHealthViewProps> = ({
   const [orders, setOrders] = useState<PlatformDecision[]>([]);
   const [alerts, setAlerts] = useState<PlatformAlert[]>([]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal: AbortSignal) => {
     const [decRes, alertRes] = await Promise.all([fetchDecisions(session), fetchAlerts(session)]);
+    if (signal.aborted) return;
     if (decRes.isReplayMode || alertRes.isReplayMode) onReplayDetected();
 
     const indOrders = filterItemsBySession(decRes.data.decisions, session).filter(
@@ -66,10 +68,9 @@ export const IndustrialHealthView: React.FC<IndustrialHealthViewProps> = ({
     );
   }, [session, onReplayDetected]);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const { loading, failed, refresh } = usePanelLoad(loadData);
 
+  const [commandError, setCommandError] = useState(false);
   const handleApproveAndExecute = async (dec: PlatformDecision) => {
     const res = await approveDecisionApi(session, dec.decision_id, true);
     if (res.isReplayMode) onReplayDetected();
@@ -87,8 +88,12 @@ export const IndustrialHealthView: React.FC<IndustrialHealthViewProps> = ({
 
   const indBench = MULTI_VERTICAL_RESULTS.industrial;
 
+  if (failed) return <p role="alert">Data unavailable. Check your access. <button onClick={refresh}>Retry</button></p>;
+  if (loading) return <p role="status">Loading…</p>;
+
   return (
     <div className="h-full overflow-y-auto p-6 space-y-6 bg-[#050B14]">
+      {commandError && <p role="alert">Action unconfirmed. Refresh the decision before retrying. <button onClick={refresh}>Refresh</button></p>}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-amber-400 uppercase tracking-wider">
@@ -212,7 +217,7 @@ export const IndustrialHealthView: React.FC<IndustrialHealthViewProps> = ({
                   canApproveOrExecuteDecision(session, ord.vertical, ord.node_id) && (
                     <button
                       type="button"
-                      onClick={() => void handleApproveAndExecute(ord)}
+                      onClick={() => { setCommandError(false); void handleApproveAndExecute(ord).catch(() => setCommandError(true)); }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#B8FF65] text-black font-bold text-[11px]"
                     >
                       <CheckCircle2 className="w-3 h-3" />

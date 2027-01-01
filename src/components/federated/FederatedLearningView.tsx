@@ -53,44 +53,60 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
 
   const [flMode, setFlMode] = useState<'replay' | 'live'>('replay');
   const [selectedVertical, setSelectedVertical] = useState<Vertical>('energy');
-  const [liveRounds, setLiveRounds] = useState<Array<Record<string, unknown>>>([]);
-  const [liveStatusMsg, setLiveStatusMsg] = useState<string | null>(null);
-
-  const loadLiveFl = useCallback(async () => {
-    if (!session) return;
-    const res = await fetchLiveFlRounds(session, selectedVertical);
-    if (res.isReplayMode && onReplayDetected) onReplayDetected();
-    setLiveRounds(res.data.rounds_history);
-  }, [session, selectedVertical, onReplayDetected]);
+  const [refresh, setRefresh] = useState(0);
+  const [live, setLive] = useState<{ domain: Vertical; count: number; epsilon?: unknown; error?: string }>();
+  const [starting, setStarting] = useState(false);
+  const [startMessage, setStartMessage] = useState('');
+  const result = live?.domain === selectedVertical ? live : undefined;
 
   useEffect(() => {
-    if (flMode === 'live') {
-      void loadLiveFl();
+    if (!session || session.isReplayMode || flMode !== 'live') return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll(current: AuthSession) {
+      try {
+        const res = await fetchLiveFlRounds(current, selectedVertical);
+        if (!active) return;
+        if (res.isReplayMode) {
+          onReplayDetected?.();
+          return;
+        }
+        const rounds = res.data.rounds_history;
+        if (!Array.isArray(rounds)) throw new Error('Invalid rounds');
+        setLive({ domain: selectedVertical, count: rounds.length, epsilon: rounds.at(-1)?.estimated_dp_epsilon });
+      } catch {
+        if (active) setLive({ domain: selectedVertical, count: 0, error: 'Unable to read rounds. Check access and retry.' });
+        return;
+      }
+      if (active) timer = setTimeout(() => void poll(current), 5000);
     }
-  }, [flMode, loadLiveFl]);
+    void poll(session);
+    return () => { active = false; clearTimeout(timer); };
+  }, [session, selectedVertical, flMode, refresh, onReplayDetected]);
 
   const handleStartLiveFl = async () => {
-    if (!session) return;
-    const res = await startLiveFlApi(session, {
-      vertical: selectedVertical,
-      rounds: 5,
-      algorithm: 'fedavg',
-      secure_aggregation: true,
-    });
-    if (res.isReplayMode && onReplayDetected) onReplayDetected();
-    setLiveStatusMsg(
-      res.isReplayMode
-        ? `API offline: showing benchmark summary for ${selectedVertical}.`
-        : `Started live Flower gRPC federation for ${selectedVertical} (5 rounds, SecAgg + Ed25519).`,
-    );
-    await loadLiveFl();
+    if (!session || session.isReplayMode || starting) return;
+    setStarting(true);
+    setStartMessage('');
+    try {
+      const res = await startLiveFlApi(session, {
+        vertical: selectedVertical, rounds: 5, algorithm: 'fedavg', secure_aggregation: true,
+      });
+      if (res.data.status !== 'running' || res.data.vertical !== selectedVertical) throw new Error();
+      setStartMessage(`Server reported a running ${selectedVertical} federation. Check persisted rounds for progress.`);
+    } catch {
+      setStartMessage('Start unconfirmed. Check federation status before retrying.');
+    } finally {
+      setStarting(false);
+      setRefresh(v => v + 1);
+    }
   };
 
   // Active round state (1 to total_rounds)
   const [currentRoundNum, setCurrentRoundNum] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playSpeed, setPlaySpeed] = useState<number>(1);
-  const [currentPhase, setCurrentPhase] = useState<FLTrainingPhase>('aggregation');
+  const [currentPhase, setCurrentPhase] = useState<FLTrainingPhase>('local_training');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
 
   // Active round data safely indexed
@@ -112,55 +128,49 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
 
     const phaseDuration = 900 / playSpeed;
 
-    const interval = setInterval(() => {
-      setCurrentPhase((prevPhase) => {
-        const nextIdx = (phaseOrder.indexOf(prevPhase) + 1) % phaseOrder.length;
-
-        // If cycling back to local_training, advance round
-        if (nextIdx === 0) {
-          setCurrentRoundNum((prevRound) => {
-            if (prevRound >= fedavgHistory.length) {
-              setIsPlaying(false);
-              return prevRound;
-            }
-            return prevRound + 1;
-          });
-        }
-
-        return phaseOrder[nextIdx];
-      });
+    const timer = setTimeout(() => {
+      const next = phaseOrder.indexOf(currentPhase) + 1;
+      if (next < phaseOrder.length) {
+        setCurrentPhase(phaseOrder[next]);
+      } else if (currentRoundNum < fedavgHistory.length) {
+        setCurrentRoundNum(currentRoundNum + 1);
+        setCurrentPhase('local_training');
+      } else {
+        setIsPlaying(false);
+      }
     }, phaseDuration);
+    return () => clearTimeout(timer);
+  }, [isPlaying, playSpeed, currentPhase, currentRoundNum, fedavgHistory.length]);
 
-    return () => clearInterval(interval);
-  }, [isPlaying, playSpeed, fedavgHistory.length]);
-
-  // Playback Control Callbacks
   const handlePlayPause = useCallback(() => {
-    if (currentRoundNum >= fedavgHistory.length) {
+    if (!isPlaying && currentRoundNum === fedavgHistory.length && currentPhase === 'broadcast') {
       setCurrentRoundNum(1);
       setCurrentPhase('local_training');
     }
-    setIsPlaying((prev) => !prev);
-  }, [currentRoundNum, fedavgHistory.length]);
+    setIsPlaying(!isPlaying);
+  }, [currentRoundNum, currentPhase, isPlaying, fedavgHistory.length]);
 
   const handleStepForward = useCallback(() => {
     setIsPlaying(false);
+    setCurrentPhase('local_training');
     setCurrentRoundNum((prev) => Math.min(prev + 1, fedavgHistory.length));
   }, [fedavgHistory.length]);
 
   const handleStepBackward = useCallback(() => {
     setIsPlaying(false);
+    setCurrentPhase('local_training');
     setCurrentRoundNum((prev) => Math.max(prev - 1, 1));
   }, []);
 
   const handleReset = useCallback(() => {
     setIsPlaying(false);
-    setCurrentRoundNum(1);
     setCurrentPhase('local_training');
+    setCurrentRoundNum(1);
   }, []);
 
   const handleSelectRound = useCallback((round: number) => {
     setIsPlaying(false);
+    setCurrentPhase('local_training');
     setCurrentRoundNum(round);
   }, []);
 
@@ -189,7 +199,8 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
               <button
                 key={m}
                 type="button"
-                onClick={() => setFlMode(m)}
+                disabled={starting}
+                onClick={() => { if (m !== flMode) { setFlMode(m); setLive(undefined); setStartMessage(''); } }}
                 className={`px-2.5 py-1 rounded-md text-[11px] uppercase transition-colors ${
                   flMode === m ? 'bg-[#38BDF8] text-black font-bold' : 'text-slate-400 hover:text-white'
                 }`}
@@ -204,7 +215,8 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
               <button
                 key={v}
                 type="button"
-                onClick={() => setSelectedVertical(v)}
+                disabled={starting}
+                onClick={() => { if (v !== selectedVertical) { setSelectedVertical(v); setLive(undefined); setStartMessage(''); } }}
                 className={`px-2.5 py-1 rounded-md text-[11px] uppercase transition-colors ${
                   selectedVertical === v
                     ? 'bg-[#B8FF65] text-black font-bold'
@@ -248,11 +260,11 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
               </div>
             </div>
 
-            {session && flMode === 'live' && (
+            {session && !session.isReplayMode && flMode === 'live' && (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void loadLiveFl()}
+                  onClick={() => setRefresh(v => v + 1)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#050C16] border border-[#1E3A5F] text-xs font-mono text-slate-200"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Refresh Rounds
@@ -260,6 +272,7 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
                 {canControlFlForVertical(session.role, selectedVertical) && (
                   <button
                     type="button"
+                    disabled={starting}
                     onClick={() => void handleStartLiveFl()}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B8FF65] text-black text-xs font-mono font-bold"
                   >
@@ -270,14 +283,18 @@ export const FederatedLearningView: React.FC<FederatedLearningViewProps> = ({
             )}
           </div>
 
-          {liveStatusMsg && <div className="text-xs font-mono text-[#B8FF65]">{liveStatusMsg}</div>}
           {flMode === 'live' && (
-            <div className="text-xs font-mono text-slate-300">
-              {liveRounds.length > 0
-                ? `Persisted live Flower rounds: ${liveRounds.length} · Latest ε=${String(liveRounds[liveRounds.length - 1]?.estimated_dp_epsilon ?? '—')}`
-                : 'No live Flower rounds persisted yet for this vertical; showing offline Energy 20-round visualizer below.'}
+            <div role="status" className="text-xs font-mono text-slate-300">
+              {!session || session.isReplayMode ? 'Replay session. Connect to the control plane to run Flower.' : (
+                <>
+                  {startMessage && <p>{startMessage}</p>}
+                  {!result ? 'Loading rounds…' : result.error ??
+                    `Persisted simulation rounds: ${result.count} · Latest ε=${String(result.epsilon ?? '—')}`}
+                </>
+              )}
             </div>
           )}
+          <p className="text-xs text-sky-300">The metrics above are recorded benchmarks. The interactive charts below replay the Energy experiment.</p>
         </div>
       )}
 

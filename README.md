@@ -2,20 +2,39 @@
 
 # ⚡ UrjaSetu: Privacy-Preserving Edge AI Fabric for Energy, Industry and Cities
 
-**PS-06 Solution — Real-time local ONNX Edge AI inference, Flower gRPC Federated Learning with Differential Privacy + X25519 Secure Aggregation, predictive maintenance, smart-city optimization, and RBAC-governed control.**
+**PS-06 · Wi-Fi and USB bench prototype, local anomaly detection, Amravati civic simulation and separate Flower learning experiments.**
 
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?logo=typescript)](https://www.typescriptlang.org)
-[![Flower FL](https://img.shields.io/badge/Federated%20Learning-Flower%201.46-purple.svg)](https://flower.ai)
+[![Flower FL](https://img.shields.io/badge/Federated%20Learning-Flower%201.32-purple.svg)](https://flower.ai)
 [![Privacy](https://img.shields.io/badge/Privacy-DP%20%2B%20X25519%20SecAgg%20%2B%20Ed25519-green.svg)](docs/THREAT_MODEL.md)
-[![Simulated Data](https://img.shields.io/badge/Legacy%20Telemetry-Simulated-amber.svg)](docs/LIMITATIONS.md)
 
 </div>
 
 ---
 
-## Architecture Overview
+## Live Prototype · Industrial and Energy
+
+Start in an activated Python 3.11 environment at the repository root with Node 22.12+ or 24.
+
+```bash
+python -m pip install -r requirements-prototype.txt
+npm ci
+npm run prototype
+```
+
+Open [Live Prototype](http://127.0.0.1:8765/#/live-prototype) and enter the local key from `.prototype/virtual-operator.key`. Both virtual boards start off. Reset the latch, wait for ok, then approve a start. Use `.prototype/viewer.key` to see summaries only. For subsequent offline launches run `python -m prototype.server virtual`. Run `python -m prototype.demo` for ten software scenarios.
+
+Digital twin shows board output states and local sensor traces. Scenario lab injects virtual faults. Decisions records manual review and compares board replies with subsequent telemetry. Models & FL runs separate synthetic experiments. Devices, Privacy and Reports expose service health, audit verification and summary-only downloads. The prototype has no civic data dependency.
+
+For a wireless rehearsal run `npm run prototype:wifi`. It uses two virtual ESP32 peers over mutually authenticated TLS on loopback. For real boards use the [offline hotspot and pairing guide](docs/WIFI_SETUP.md). After one-time provisioning, each board connects to its own laptop without a USB data cable.
+
+[Quickstart and LAN deployment](docs/QUICKSTART_HARDWARE.md) · [Wiring and physical acceptance](docs/HARDWARE_SETUP.md) · [Protocol](docs/PROTOCOL.md) · [Calibration](docs/CALIBRATION.md) · [Model operations](docs/MLOPS.md) · [Demo](docs/DEMO_GUIDE.md) · [Verification](docs/VERIFICATION.md)
+
+All four USB and Wi-Fi firmware targets compile. Physical safety, wiring, measurements and response times still need bench verification. Physical control requires an explicitly paired Wi-Fi identity or USB port and a separate local operator key. The simulator, replay data, MQTT decisions and FL experiments have no route to the physical outputs.
+
+## Simulation architecture
 
 ```mermaid
 flowchart LR
@@ -54,7 +73,6 @@ flowchart LR
     DEC --> RBAC --> ROLES
 ```
 
-The existing Energy, Industrial and Civic telemetry, Civic junctions, model artifacts and actuator responses are simulated (`is_simulated=true`). Public Traffic is a separate video-processing module: it analyzes only video or camera sources explicitly supplied by an authorized operator. No municipal CCTV or live Amravati source is connected by default.
 
 ---
 
@@ -85,8 +103,16 @@ make demo-scenario-5min     # ~5-minute deep technical walkthrough
 
 ### 4. Run Full Test Suite & 50-Node Scalability Benchmark
 ```bash
-make test                   # Python pytest + Phase 8 CI E2E smoke + npm test
+make test                   # Python, prototype, E2E, frontend and graph tests
 make scale-test             # 50-node ONNX + API + X25519 SecAgg benchmark
+```
+
+For PowerShell or Linux without Make, install `requirements.txt` in the active Python 3.11 environment and run `npm ci`. In a fresh development checkout, generate the test certificates with `python scripts/generate_certs.py`. Run the same suites with these commands.
+
+```sh
+python -m pytest -v
+npm test
+node --import tsx --test src/views/amravati/graph.test.mjs
 ```
 
 ---

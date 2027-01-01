@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LivePrototype } from '../platform/LivePrototype';
 import { Lock } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -11,8 +12,7 @@ import { InvestigationsPage, DataSourcesPage, SettingsPage } from '../placeholde
 import { StateDeepDive } from '../analysis/StateDeepDive';
 import { MeterIntelligencePage } from '../meters/MeterIntelligencePage';
 import { AmravatiCommandCenter } from '../../views/amravati/AmravatiCommandCenter';
-import { PublicTrafficDashboard } from '../../views/traffic/PublicTrafficDashboard';
-import { NAV_ITEMS, type AmravatiSection } from '../../constants/navigation';
+
 import { getDefaultRouteForRoleAndVertical, isNavAllowedForRole } from '../../services/rbac';
 import type { NavItemId } from '../../types';
 import type { AuthSession } from '../../types/platform';
@@ -44,7 +44,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     onSelectItem('state-analysis');
   };
 
-  const currentNav = NAV_ITEMS.find((item) => item.id === activeItem) || NAV_ITEMS[0];
+  const currentNav = SHELL_ITEMS.find((item) => item.id === activeItem) || SHELL_ITEMS[0];
   const fallbackRoute = getDefaultRouteForRoleAndVertical(session.role, session.selectedVertical);
 
   const renderMainContent = () => {
@@ -71,8 +71,6 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
 
     switch (activeItem) {
-      case 'public-traffic':
-        return <PublicTrafficDashboard session={session} />;
 
       case 'amravati-command-center':
       case 'edge-fleet':

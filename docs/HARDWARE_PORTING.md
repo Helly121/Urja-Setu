@@ -1,3 +1,5 @@
+> **Scope** · This older conceptual guide is for simulation infrastructure. For PS-06 use [the Wi-Fi and USB quickstart](QUICKSTART_HARDWARE.md). Never bridge the simulator actuator topic to real devices.
+
 # Hardware Porting Guide: Deploying `edge/` to Raspberry Pi 4 & NVIDIA Jetson
 
 UrjaSetu's edge runtime (`edge/`) is container-tested against a constrained **1 vCPU / 512 MB RAM** profile (`deploy/Dockerfile.edge`, `deploy/docker-compose.yml`). Follow these exact steps to move from simulated telemetry (`sensors/`) to physical edge hardware.
