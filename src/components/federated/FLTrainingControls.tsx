@@ -107,7 +107,7 @@ export const FLTrainingControls: React.FC<FLTrainingControlsProps> = ({
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>{currentRound >= totalRounds ? 'Replay Training' : 'Run Simulation'}</span>
+                <span>{currentRound >= totalRounds && currentPhase === 'broadcast' ? 'Replay Training' : 'Run Simulation'}</span>
               </>
             )}
           </button>
@@ -167,7 +167,7 @@ export const FLTrainingControls: React.FC<FLTrainingControlsProps> = ({
             <span className="text-xs font-mono font-bold text-[#B8FF65]">
               {isPlaying
                 ? `ACTIVE ROUND #${currentRound}`
-                : currentRound >= totalRounds
+                : currentRound >= totalRounds && currentPhase === 'broadcast'
                 ? 'CONVERGED (20/20)'
                 : 'PAUSED / INSPECTING'}
             </span>
@@ -198,6 +198,7 @@ export const FLTrainingControls: React.FC<FLTrainingControlsProps> = ({
         <div className="relative flex items-center">
           <input
             type="range"
+            aria-label="Training round"
             min={1}
             max={totalRounds}
             value={currentRound}

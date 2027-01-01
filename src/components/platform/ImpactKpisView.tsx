@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { usePanelLoad } from './usePanelLoad';
+import React, { useState, useCallback } from 'react';
 import { Gauge, ShieldCheck, Cpu, Zap, Clock, Wrench } from 'lucide-react';
 import type { AuthSession, ImpactKpiSummary } from '../../types/platform';
 import { fetchKpis } from '../../services/controlPlaneApi';
@@ -12,18 +13,20 @@ interface ImpactKpisViewProps {
 export const ImpactKpisView: React.FC<ImpactKpisViewProps> = ({ session, onReplayDetected }) => {
   const [kpi, setKpi] = useState<ImpactKpiSummary>(REPLAY_KPIS);
 
-  const loadKpis = useCallback(async () => {
+  const loadKpis = useCallback(async (signal: AbortSignal) => {
     if (session.role === 'auditor') return;
     const res = await fetchKpis(session);
+    if (signal.aborted) return;
     if (res.isReplayMode) onReplayDetected();
     setKpi(res.data);
   }, [session, onReplayDetected]);
 
-  useEffect(() => {
-    void loadKpis();
-  }, [loadKpis]);
+  const { loading, failed, refresh } = usePanelLoad(loadKpis);
 
   const kbSaved = (kpi.raw_bytes_not_transmitted / 1024).toFixed(1);
+
+  if (failed) return <p role="alert">Data unavailable. Check your access. <button onClick={refresh}>Retry</button></p>;
+  if (loading) return <p role="status">Loading…</p>;
 
   return (
     <div className="h-full overflow-y-auto p-6 space-y-6 bg-[#050B14]">

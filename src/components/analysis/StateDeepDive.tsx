@@ -13,7 +13,8 @@ import {
   Target,
   Activity,
 } from 'lucide-react';
-import { geoMercator, geoPath, geoArea } from 'd3-geo';
+import { geoMercator, geoPath } from 'd3-geo';
+import { normalizeGeoJSON, type GeoJSONData, type GeoJSONFeature } from './districtGeometry';
 import { STATE_TO_REGION_MAP, GRID_REGIONS_CONFIG } from '../../constants/gridData';
 import { DistrictIntelligencePanel } from './DistrictIntelligencePanel';
 import { AnomalyResolutionDrawer } from '../resolution/AnomalyResolutionDrawer';
@@ -46,23 +47,7 @@ export interface DistrictMetrics extends DistrictStats {
   tier: AnomalyTier;
 }
 
-export interface GeoJSONFeature {
-  type: 'Feature';
-  properties: {
-    name: string;
-    state?: string;
-    [key: string]: any;
-  };
-  geometry: {
-    type: 'Polygon' | 'MultiPolygon';
-    coordinates: any;
-  };
-}
-
-export interface GeoJSONData {
-  type: 'FeatureCollection';
-  features: GeoJSONFeature[];
-}
+export type { GeoJSONData, GeoJSONFeature } from './districtGeometry';
 
 export interface CityNodePoint {
   name: string;
@@ -88,58 +73,18 @@ const computeFlagThreshold = (): number => {
 
 const FLAG_THRESHOLD = computeFlagThreshold();
 
-/**
- * Normalizes GeoJSON coordinates for D3 spherical projections.
- * Legacy shapefiles often store rings with clockwise winding, which in spherical
- * geometry represents the outer complement of the globe (geoArea > 2*PI).
- * Reversing these rings restores correct interior polygons.
- */
-const rewindRingIfNeeded = (ring: number[][]): number[][] => {
-  try {
-    const testPoly: any = { type: 'Polygon', coordinates: [ring] };
-    if (geoArea(testPoly) > 2 * Math.PI) {
-      return ring.slice().reverse();
-    }
-  } catch {
-    // If area calculation fails, preserve original ring
-  }
-  return ring;
-};
-
-const normalizeGeometry = (geom: any): any => {
-  if (!geom) return geom;
-  if (geom.type === 'Polygon') {
-    return {
-      ...geom,
-      coordinates: geom.coordinates.map(rewindRingIfNeeded),
-    };
-  } else if (geom.type === 'MultiPolygon') {
-    return {
-      ...geom,
-      coordinates: geom.coordinates.map((poly: number[][][]) => poly.map(rewindRingIfNeeded)),
-    };
-  }
-  return geom;
-};
-
-export const normalizeGeoJSON = (geo: GeoJSONData): GeoJSONData => {
-  return {
-    ...geo,
-    features: geo.features.map((f) => ({
-      ...f,
-      geometry: normalizeGeometry(f.geometry),
-    })),
-  };
-};
-
 const SVG_VIEW_WIDTH = 520;
 const SVG_VIEW_HEIGHT = 580;
 const PADDING = 26;
 
-export const StateDeepDive: React.FC<{
+interface StateProps {
   preselectedState?: string;
   onNavigateToInvestigations?: () => void;
-}> = ({ preselectedState, onNavigateToInvestigations }) => {
+}
+
+export const StateDeepDive = (props: StateProps) => <StateExplorer key={props.preselectedState} {...props} />;
+
+const StateExplorer: React.FC<StateProps> = ({ preselectedState, onNavigateToInvestigations }) => {
   // State selection initialized to preselectedState if supported, otherwise first priority state
   const [selectedState, setSelectedState] = useState<string>(() => {
     if (preselectedState && isStateSupported(preselectedState)) {
@@ -152,13 +97,6 @@ export const StateDeepDive: React.FC<{
   const unsupportedRequestedState =
     preselectedState && !isStateSupported(preselectedState) ? preselectedState : null;
 
-  // Keep selected state in sync if preselectedState prop changes
-  useEffect(() => {
-    if (preselectedState && isStateSupported(preselectedState)) {
-      setSelectedState(preselectedState);
-    }
-  }, [preselectedState]);
-
   const [metric, setMetric] = useState<MetricType>('score');
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
@@ -168,109 +106,54 @@ export const StateDeepDive: React.FC<{
   const [openCaseId, setOpenCaseId] = useState<string | null>(null);
   const [rightPanelTab, setRightPanelTab] = useState<'panel' | 'table'>('panel');
 
-  // GeoJSON state
-  const [districtGeoJSON, setDistrictGeoJSON] = useState<GeoJSONData | null>(() => {
-    const slug = getStateDistrictSlug(selectedState);
-    return geoJsonCache.get(slug) || null;
-  });
-  const [isLoadingGeoJSON, setIsLoadingGeoJSON] = useState<boolean>(() => {
-    const slug = getStateDistrictSlug(selectedState);
-    return !geoJsonCache.has(slug);
-  });
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loadDetails, setLoadDetails] = useState<string | null>(null);
-
-  const [retryCounter, setRetryCounter] = useState(0);
   const svgRef = useRef<SVGSVGElement>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
+  const slug = getStateDistrictSlug(selectedState);
+  const [retryCounter, setRetryCounter] = useState(0);
+  const [resource, setResource] = useState<{
+    slug: string; attempt: number; data?: GeoJSONData; error?: string;
+  }>();
+  const current = resource?.slug === slug && resource.attempt === retryCounter ? resource : null;
+  const districtGeoJSON = current?.data ?? geoJsonCache.get(slug) ?? null;
+  const loadDetails = current?.error;
+  const loadError = loadDetails ? 'District map unavailable for this state' : null;
+  const isLoadingGeoJSON = !districtGeoJSON && !loadError;
 
-  // Clear district selection when switching states
-  useEffect(() => {
+  function selectState(name: string) {
+    if (name === selectedState) return;
+    setSelectedState(name);
     setSelectedDistrict(null);
     setHoveredDistrict(null);
     setHoveredCity(null);
-  }, [selectedState]);
+    setOpenCaseId(null);
+    setResource(undefined);
+  }
 
-  // Load GeoJSON with reliable caching, status logging, and error handling
   useEffect(() => {
-    let isCurrent = true;
-    const slug = getStateDistrictSlug(selectedState);
-    const requestedUrl = `/geo/districts/${slug}.json`;
-
-    // 1. Check module-level cache
-    if (geoJsonCache.has(slug)) {
-      console.log(
-        `[UrjaSetu StateDeepDive] Using cached GeoJSON for state="${selectedState}" (slug="${slug}")`
-      );
-      setDistrictGeoJSON(geoJsonCache.get(slug)!);
-      setIsLoadingGeoJSON(false);
-      setLoadError(null);
-      setLoadDetails(null);
-      return;
+    if (geoJsonCache.has(slug)) return;
+    const controller = new AbortController();
+    const url = `/geo/districts/${slug}.json`;
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const raw = await response.json();
+        if (controller.signal.aborted) return;
+        if (raw?.type !== 'FeatureCollection' || !Array.isArray(raw.features) || !raw.features.length) {
+          throw new Error('Invalid or empty district map');
+        }
+        const data = normalizeGeoJSON(raw);
+        geoJsonCache.set(slug, data);
+        setResource({ slug, attempt: retryCounter, data });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const message = error instanceof Error ? error.message : String(error);
+        setResource({ slug, attempt: retryCounter, error: `${url} · ${message}` });
+      }
     }
-
-    // 2. Fetch from public/geo/districts/
-    setIsLoadingGeoJSON(true);
-    setDistrictGeoJSON(null);
-    setLoadError(null);
-    setLoadDetails(null);
-
-    console.log(
-      `[UrjaSetu StateDeepDive] Fetching: state="${selectedState}", slug="${slug}", url="${requestedUrl}"`
-    );
-
-    fetch(requestedUrl)
-      .then((response) => {
-        console.log(
-          `[UrjaSetu StateDeepDive] Response: HTTP ${response.status} ${response.statusText} for "${requestedUrl}"`
-        );
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status} (${response.statusText || 'File Not Found'})`);
-        }
-        return response.json();
-      })
-      .then((rawJson) => {
-        if (!isCurrent) return;
-
-        // GeoJSON structural validation
-        if (!rawJson || rawJson.type !== 'FeatureCollection' || !Array.isArray(rawJson.features)) {
-          throw new Error('Invalid GeoJSON: Expected FeatureCollection with features array');
-        }
-        if (rawJson.features.length === 0) {
-          throw new Error('GeoJSON contains 0 district features');
-        }
-
-        // Normalize rings for accurate D3 spherical projection
-        const normalized = normalizeGeoJSON(rawJson);
-
-        // Store in module cache
-        geoJsonCache.set(slug, normalized);
-
-        setDistrictGeoJSON(normalized);
-        setIsLoadingGeoJSON(false);
-        setLoadError(null);
-        setLoadDetails(null);
-        console.log(
-          `[UrjaSetu StateDeepDive] Successfully loaded and cached ${normalized.features.length} districts for "${selectedState}"`
-        );
-      })
-      .catch((error: unknown) => {
-        if (!isCurrent) return;
-        const msg = error instanceof Error ? error.message : String(error);
-        console.error(
-          `[UrjaSetu StateDeepDive] Failed to load district GeoJSON for "${selectedState}" (slug="${slug}", url="${requestedUrl}"):`,
-          error
-        );
-        setDistrictGeoJSON(null);
-        setIsLoadingGeoJSON(false);
-        setLoadError('District map unavailable for this state');
-        setLoadDetails(`Resource: ${requestedUrl} • Error: ${msg}`);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [selectedState, retryCounter]);
+    void load();
+    return () => controller.abort();
+  }, [slug, retryCounter]);
 
   // Compute Raw Metric Helper
   const getRawMetric = (stats: DistrictStats, m: MetricType): number => {
@@ -496,7 +379,7 @@ export const StateDeepDive: React.FC<{
             {SUPPORTED_STATES.slice(0, 4).map((s) => (
               <button
                 key={s}
-                onClick={() => setSelectedState(s)}
+                onClick={() => selectState(s)}
                 className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#0A1422] border border-[#1E3A5F] text-[#38BDF8] hover:bg-[#38BDF8]/20"
               >
                 {s}
@@ -590,7 +473,7 @@ export const StateDeepDive: React.FC<{
           </label>
           <select
             value={selectedState}
-            onChange={(e) => setSelectedState(e.target.value)}
+            onChange={(e) => selectState(e.target.value)}
             className="px-3 py-1.5 text-xs lg:text-sm bg-[#050B14] border border-[#1E3A5F] rounded text-white font-mono focus:outline-none focus:border-[#38BDF8] cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
           >
             {SUPPORTED_STATES.map((state) => (

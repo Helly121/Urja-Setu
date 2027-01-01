@@ -127,8 +127,15 @@ export const ROUTE_ALIASES: Record<string, string> = {
   kpis: 'amravati-command-center?section=kpis',
 };
 
+// Preserve the existing application navigation contract for other verticals.
+export const SHELL_ITEMS: NavItem[] = [
+  ...NAV_ITEMS,
+  { id: 'live-prototype', label: 'Live Prototype', shortLabel: 'Prototype', section: 'CORE',
+    icon: Activity, description: 'Industrial and energy edge operations' },
+];
+
 const VALID_DIRECT_ITEMS: ReadonlySet<string> = new Set([
-  ...NAV_ITEMS.map((item) => item.id),
+  ...SHELL_ITEMS.map((item) => item.id),
   'anomaly-intelligence',
   'meter-intelligence',
   'state-analysis',
@@ -155,7 +162,7 @@ export function resolveHashRoute(rawHashInput: string): ParsedRouteResult {
       ? rawSection
       : undefined;
 
-  if (ROUTE_ALIASES[pathPart]) {
+  if (Object.hasOwn(ROUTE_ALIASES, pathPart)) {
     const aliasTarget = ROUTE_ALIASES[pathPart];
     const [targetItem, targetQuery = ''] = aliasTarget.split('?');
     const targetParams = new URLSearchParams(targetQuery);

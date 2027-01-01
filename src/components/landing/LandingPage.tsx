@@ -443,11 +443,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onExplore }) => {
         onExplore={handleEnterGrid}
       />
 
-      <RoleAccessModal
-        isOpen={showRoleModal}
+      {showRoleModal && <RoleAccessModal
+        isOpen
         onClose={() => setShowRoleModal(false)}
         onAuthenticated={launchDashboardWithSession}
-      />
+      />}
     </>
   );
 };

@@ -26,6 +26,9 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const pending = React.useRef<AbortController | null>(null);
+  React.useEffect(() => () => pending.current?.abort(), []);
+
   if (!isOpen) return null;
 
   const handleSelectPreset = (preset: DemoAccountPreset) => {
@@ -37,15 +40,20 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      const session = await loginToControlPlane(username.trim(), password, selectedVertical);
-      onAuthenticated(session);
+      const session = await loginToControlPlane(username.trim(), password, selectedVertical,
+        (url, init) => fetch(url, { ...init, signal: controller.signal }));
+      if (!controller.signal.aborted) onAuthenticated(session);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Login failed');
+      if (!controller.signal.aborted) setErrorMsg(err instanceof Error ? err.message : 'Login failed');
     } finally {
-      setIsSubmitting(false);
+      pending.current = null;
+      if (!controller.signal.aborted) setIsSubmitting(false);
     }
   };
 
@@ -66,7 +74,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { pending.current?.abort(); onClose(); }}
             className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-[#102136]"
             aria-label="Close login modal"
           >

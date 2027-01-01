@@ -1,8 +1,14 @@
 PYTHON ?= python
 
-.PHONY: test test-fl test-sensors test-edge test-verticals test-transport test-security test-frontend lint build sim-only run-local export-onnx bench-all fl-run gen-certs attack-demo verify-audit fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
+.PHONY: test test-python test-prototype test-control-plane test-e2e test-fl test-sensors test-edge test-verticals test-transport test-security test-frontend lint build sim-only run-local export-onnx bench-all fl-run gen-certs attack-demo verify-audit fast-forward fault-inject partition-on partition-off docker-up docker-down download-cmapss
 
-test: test-fl test-sensors test-edge test-verticals test-transport test-security test-control-plane test-e2e test-frontend
+test: test-python test-frontend
+
+test-python:
+	$(PYTHON) -m pytest -v
+
+test-prototype:
+	$(PYTHON) -m pytest tests/prototype -v
 
 test-fl:
 	$(PYTHON) -m pytest src/fl_pipeline/test_fl.py -v
@@ -24,6 +30,7 @@ test-security:
 
 test-frontend:
 	npm test
+	node --import tsx --test src/views/amravati/graph.test.mjs
 
 bench-all:
 	$(PYTHON) -m src.fl_pipeline.run_all_verticals
@@ -80,10 +87,10 @@ export-api-docs:
 	$(PYTHON) scripts/export_api_docs.py
 
 test-control-plane:
-	pytest tests/control_plane -v
+	$(PYTHON) -m pytest tests/control_plane -v
 
 test-e2e:
-	pytest tests/e2e -v
+	$(PYTHON) -m pytest tests/e2e -v
 
 demo:
 	$(PYTHON) scripts/demo.py
