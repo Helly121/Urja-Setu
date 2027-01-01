@@ -15,6 +15,7 @@ Evaluates incoming EdgeOutput events across Energy, Industrial, and Civic vertic
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 from typing import Any, Callable
 import uuid
@@ -25,6 +26,7 @@ import paho.mqtt.client as mqtt
 from edge.schemas import EdgeOutput
 from sensors.config import PlatformConfig, load_platform_config
 from sensors.schemas import ActuatorCommand, ActuatorType
+from security.audit import AuditLogger
 
 
 class ActuatorDispatcher:
@@ -94,6 +96,7 @@ class DecisionEngine:
         self.store = store
         self.config = config or load_platform_config()
         self.dispatcher = dispatcher or ActuatorDispatcher(self.config)
+        self.audit = AuditLogger(self.config.phase5.audit_log.path)
         self._seen_low_risk: set[tuple[str, str, str]] = set()
 
     def evaluate_edge_output(
@@ -179,10 +182,14 @@ class DecisionEngine:
         cur = self.store.get_decision(decision_id)
         if cur is None:
             raise KeyError(f"Decision '{decision_id}' not found")
-        if cur["status"] in ("rejected", "executed"):
-            raise ValueError(f"Decision '{decision_id}' is already '{cur['status']}'")
-        updated = self.store.update_decision_status(decision_id, status="approved", actor=actor)
-        assert updated is not None
+        if not cur["requires_approval"] or cur["status"] != "proposed":
+            raise ValueError(f"Decision '{decision_id}' cannot be approved from status '{cur['status']}'")
+        updated = self.store.update_decision_status(
+            decision_id, status="approved", actor=actor, expected_status="proposed"
+        )
+        if updated is None:
+            raise ValueError(f"Decision '{decision_id}' changed before it could be approved")
+        self._audit_decision("decision_approved", updated, actor)
         if execute_immediately:
             return self.execute_decision(decision_id, actor=actor, on_event=on_event)
         if on_event is not None:
@@ -199,10 +206,14 @@ class DecisionEngine:
         cur = self.store.get_decision(decision_id)
         if cur is None:
             raise KeyError(f"Decision '{decision_id}' not found")
-        if cur["status"] == "executed":
-            raise ValueError(f"Decision '{decision_id}' is already executed")
-        updated = self.store.update_decision_status(decision_id, status="rejected", actor=actor)
-        assert updated is not None
+        if cur["status"] != "proposed":
+            raise ValueError(f"Decision '{decision_id}' cannot be rejected from status '{cur['status']}'")
+        updated = self.store.update_decision_status(
+            decision_id, status="rejected", actor=actor, expected_status="proposed"
+        )
+        if updated is None:
+            raise ValueError(f"Decision '{decision_id}' changed before it could be rejected")
+        self._audit_decision("decision_rejected", updated, actor)
         if on_event is not None:
             on_event("decision", updated)
         return updated
@@ -217,22 +228,48 @@ class DecisionEngine:
         cur = self.store.get_decision(decision_id)
         if cur is None:
             raise KeyError(f"Decision '{decision_id}' not found")
-        if cur["status"] == "rejected":
-            raise ValueError(f"Cannot execute rejected decision '{decision_id}'")
-        if cur["requires_approval"] and cur["status"] == "proposed":
+        if cur["requires_approval"]:
+            if cur["status"] != "approved":
+                raise ValueError(
+                    f"Decision '{decision_id}' requires approval before execution (status='{cur['status']}')"
+                )
+        elif cur["status"] != "proposed":
             raise ValueError(
-                f"Decision '{decision_id}' requires approval before execution (status='proposed')"
+                f"Decision '{decision_id}' cannot execute from status '{cur['status']}'"
             )
 
+        claimed = self.store.update_decision_status(
+            decision_id,
+            status="executing",
+            actor=actor,
+            expected_status=cur["status"],
+        )
+        if claimed is None:
+            raise ValueError(f"Decision '{decision_id}' changed before it could be executed")
+        self._audit_decision("decision_execution_started", claimed, actor)
         cmd = ActuatorCommand(**cur["actuator_command"], issued_at=datetime.now(timezone.utc))
-        via = self.dispatcher.dispatch(cmd, store=self.store)
+        try:
+            via = self.dispatcher.dispatch(cmd, store=self.store)
+        except Exception:
+            failed = self.store.update_decision_status(
+                decision_id,
+                status="execution_failed",
+                actor=actor,
+                expected_status="executing",
+            )
+            if failed is not None:
+                self._audit_decision("decision_execution_failed", failed, actor)
+            raise
         updated = self.store.update_decision_status(
             decision_id,
             status="executed",
             actor=actor,
+            expected_status="executing",
             is_execution=True,
         )
-        assert updated is not None
+        if updated is None:
+            raise ValueError(f"Decision '{decision_id}' changed before execution could be recorded")
+        self._audit_decision("decision_executed", updated, actor)
         if on_event is not None:
             on_event("decision", updated)
             on_event(
@@ -244,6 +281,25 @@ class DecisionEngine:
                 },
             )
         return updated
+
+    def _audit_decision(self, action: str, decision: dict[str, Any], actor: str) -> None:
+        details = {
+            "decision_id": decision["decision_id"],
+            "vertical": decision["vertical"],
+            "node_id": decision["node_id"],
+            "risk_level": decision["risk_level"],
+            "status": decision["status"],
+        }
+        checksum = hashlib.sha256(
+            json.dumps(details, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        self.audit.append(
+            actor=actor,
+            action=action,
+            fl_round=0,
+            checksum=checksum,
+            details=details,
+        )
 
     def _upsert_energy_case(self, out: EdgeOutput, decision_id: str) -> str:
         dcfg = self.config.phase6.decisions

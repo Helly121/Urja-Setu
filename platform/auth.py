@@ -90,6 +90,15 @@ class UserClaims:
             return False
         return "*" in self.allowed_nodes or node_id in self.allowed_nodes
 
+    def can_approve_decision(self, vertical: str) -> bool:
+        if self.is_admin():
+            return True
+        return {
+            "energy": self.role == "utility_admin",
+            "industrial": self.role == "industry_operator",
+            "civic": self.role == "civic_authority",
+        }.get(vertical, False)
+
     def can_control_fl(self, vertical: str) -> bool:
         if self.is_admin():
             return True

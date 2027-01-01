@@ -59,7 +59,7 @@ sequenceDiagram
     participant Sim as Simulator (sensors/)
     participant Edge as EdgeNodeAgent (ONNX INT8)
     participant API as FastAPI Control Plane
-    participant Op as Authenticated Operator
+    participant Op as Authorized Human Reviewer
     participant Act as ActuatorRegistry
 
     Sim->>Edge: Faulted telemetry (e.g. bearing_wear)
@@ -67,8 +67,21 @@ sequenceDiagram
     Edge->>API: EdgeOutput (no raw fields) via MQTT/HTTP
     API->>API: DecisionEngine proposes Maintenance Work Order (high risk)
     API-->>Op: Real-time alert over RBAC /ws/stream
-    Op->>API: POST /decisions/{id}/approve + /execute
+    Op->>API: POST /decisions/{id}/approve or /reject
+    API->>API: Verify vertical role, tenant scope, and proposed state
+    API->>API: Append review action to hash-chained audit log
+    Op->>API: POST /decisions/{id}/execute (approved decisions only)
+    API->>API: Atomically claim execution and audit the outcome
     API->>Act: ActuatorCommand(stop_motor) on urjasetu/control/actuators
     Act->>Sim: Set rpm=0, motor_current=0, freeze RUL wear
     API->>API: Increment honest KPI counters (downtime avoided, raw bytes kept local)
 ```
+
+High-risk decisions remain `proposed` until a reviewer authorized for the
+decision's vertical approves or rejects them. Industry operators review
+industrial decisions, utility administrators review energy decisions, and civic
+authorities review civic decisions; platform administrators can review across
+verticals, subject to tenant scope. Only an approved high-risk decision can be
+executed, and each successful review and execution is recorded in the existing
+hash-chained audit log. Low-risk actions continue to auto-execute when policy
+allows; all actuator effects remain simulated.
