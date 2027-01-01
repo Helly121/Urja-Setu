@@ -162,7 +162,7 @@ export function resolveHashRoute(rawHashInput: string): ParsedRouteResult {
       ? rawSection
       : undefined;
 
-  if (ROUTE_ALIASES[pathPart]) {
+  if (Object.hasOwn(ROUTE_ALIASES, pathPart)) {
     const aliasTarget = ROUTE_ALIASES[pathPart];
     const [targetItem, targetQuery = ''] = aliasTarget.split('?');
     const targetParams = new URLSearchParams(targetQuery);

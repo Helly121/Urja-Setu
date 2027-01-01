@@ -38,11 +38,21 @@ test('stale frames, replay and viewer access lock hardware buttons', () => {
   const data = {
     now: 4500,
     mode: 'physical',
-    history: { industrial: [{ ts: 4000 }] },
+    local: true,
+    source: 'physical',
+    history: { industrial: [{ ts: 4000, source: 'physical' }] },
     devices: { industrial: { nonce: 'token', online: true, queue: 0 } },
   };
   const state = () => zoneState({ data, offline: false }, 'industrial');
   assert.equal(state().locked, false);
+  data.local = false;
+  assert.equal(state().locked, true);
+  data.local = true;
+  data.history.industrial[0].source = 'virtual';
+  assert.equal(state().locked, true);
+  data.history.industrial[0].source = 'physical';
+  data.now = 0;
+  assert.equal(state().locked, true);
   data.now = 8000;
   assert.equal(state().locked, true);
   data.mode = 'replay';

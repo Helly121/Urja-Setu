@@ -4,6 +4,7 @@ import { LandingPage } from './components/landing/LandingPage';
 import { resolveHashRoute, type AmravatiSection } from './constants/navigation';
 import { DEMO_ACCOUNTS, getDefaultRouteForRoleAndVertical } from './services/rbac';
 import type { NavItemId } from './types';
+import { isAuthSession } from './services/controlPlaneApi';
 import type { AuthSession } from './types/platform';
 
 const DEFAULT_FALLBACK_SESSION: AuthSession = {
@@ -20,7 +21,11 @@ function loadInitialSession(): AuthSession {
   if (typeof window === 'undefined') return DEFAULT_FALLBACK_SESSION;
   try {
     const raw = window.sessionStorage.getItem('urjasetu_auth_session');
-    if (raw) return JSON.parse(raw) as AuthSession;
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isAuthSession(parsed)) return parsed;
+      window.sessionStorage.removeItem('urjasetu_auth_session');
+    }
   } catch {
     // ignore storage failures
   }
@@ -115,6 +120,12 @@ export function App() {
   }, []);
 
   const handleReturnToLanding = useCallback(() => {
+    setSession(DEFAULT_FALLBACK_SESSION);
+    try {
+      window.sessionStorage.removeItem('urjasetu_auth_session');
+    } catch {
+      // Storage can be disabled by the browser.
+    }
     setRouteState((prev) => ({ ...prev, view: 'landing' }));
     window.location.hash = '#/';
   }, []);

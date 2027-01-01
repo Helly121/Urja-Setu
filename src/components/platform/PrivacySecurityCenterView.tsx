@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { usePanelLoad } from './usePanelLoad';
+import React, { useState, useCallback } from 'react';
 import { ShieldAlert, Lock, CheckCircle2, XCircle, RefreshCw, EyeOff } from 'lucide-react';
 import type {
   AttackResultsPayload,
@@ -44,8 +45,9 @@ export const PrivacySecurityCenterView: React.FC<PrivacySecurityCenterViewProps>
   const [attackResults, setAttackResults] = useState<AttackResultsPayload>(ATTACK_RESULTS);
   const [secAggEnabled, setSecAggEnabled] = useState<boolean>(true);
 
-  const loadSecurity = useCallback(async () => {
+  const loadSecurity = useCallback(async (signal: AbortSignal) => {
     const res = await fetchSecurityCenterData(session);
+    if (signal.aborted) return;
     if (res.isReplayMode) onReplayDetected();
     setLedgers(res.data.ledgers);
     setIntegrity(res.data.integrity);
@@ -53,13 +55,14 @@ export const PrivacySecurityCenterView: React.FC<PrivacySecurityCenterViewProps>
     setAttackResults(res.data.attackResults);
   }, [session, onReplayDetected]);
 
-  useEffect(() => {
-    void loadSecurity();
-  }, [loadSecurity]);
+  const { loading, failed, refresh } = usePanelLoad(loadSecurity);
 
   const aggregateSum = [0, 1, 2].map((col) =>
     UNMASKED_UPDATES.reduce((acc, row) => acc + row.vals[col], 0),
   );
+
+  if (failed) return <p role="alert">Data unavailable. Check your access. <button onClick={refresh}>Retry</button></p>;
+  if (loading) return <p role="status">Loading…</p>;
 
   return (
     <div className="h-full overflow-y-auto p-6 space-y-6 bg-[#050B14]">
@@ -75,7 +78,7 @@ export const PrivacySecurityCenterView: React.FC<PrivacySecurityCenterViewProps>
         </div>
         <button
           type="button"
-          onClick={() => void loadSecurity()}
+          onClick={() => refresh()}
           className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0A1828] border border-[#1E3A5F] text-xs font-mono text-slate-200"
         >
           <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8]" />

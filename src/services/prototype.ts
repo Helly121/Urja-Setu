@@ -142,13 +142,16 @@ export function zoneState({ data, offline }: PanelProps, zone: Zone) {
   const stale =
     offline ||
     !last ||
-    (data.mode !== 'replay' && (data.now - last.ts > 3000 || device?.online === false));
+    last.source !== data.source ||
+    (data.mode !== 'replay' &&
+      (!Number.isFinite(data.now - last.ts) || Math.abs(data.now - last.ts) > 3000 || device?.online === false));
   return {
     rows,
     last,
     device,
     stale,
-    locked: stale || !device?.nonce || !!device.queue || data.mode === 'replay',
+    locked: stale || !data.local || !device?.online || !device.nonce || !!device.queue ||
+      data.mode !== data.source || !['virtual', 'physical'].includes(data.mode),
   };
 }
 export function summaryCSV({ history }: Snapshot) {

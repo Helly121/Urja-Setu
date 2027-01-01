@@ -13,6 +13,60 @@ from playwright.sync_api import expect, sync_playwright
 from prototype.server import create
 
 
+def check_shell(page, base):
+    """Exercise built routes with corrupt storage, then a synthetic API session."""
+    page.set_viewport_size({"width": 1440, "height": 920})
+    page.evaluate("sessionStorage.setItem('urjasetu_auth_session', 'null')")
+    page.goto(base + "/#/constructor")
+    page.reload()
+    expect(page.locator("#root")).not_to_be_empty()
+    for route in (
+        "india-grid-explorer", "anomaly-intelligence", "experiments",
+        "trust-model-health", "investigations", "data-sources", "settings",
+        "state-analysis", "federated-learning",
+    ):
+        page.goto(base + "/#/" + route)
+        page.wait_for_function(
+            "route => location.hash === '#/' + route && document.querySelector('main')?.innerText.trim().length > 5",
+            arg=route,
+        )
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        if route == "state-analysis":
+            paths = page.locator('main svg[viewBox="0 0 520 580"] path')
+            expect(paths.first).to_be_attached()
+            page.locator("main select").first.select_option(index=1)
+            expect(paths.first).to_be_attached()
+
+    slider = page.get_by_label("Training round", exact=True)
+    slider.press("End")
+    expect(slider).to_have_value("20")
+    page.get_by_text("Run Simulation", exact=True).click()
+    page.get_by_text("Pause Training", exact=True).click()
+    expect(slider).to_have_value("20")
+    page.get_by_text("4x", exact=True).click()
+    page.get_by_text("Run Simulation", exact=True).click()
+    expect(page.get_by_text("Replay Training", exact=True)).to_be_visible()
+    expect(slider).to_have_value("20")
+    page.get_by_text("Live Flower API", exact=True).click()
+    expect(page.get_by_text("Replay session.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Start Live FL", exact=False)).to_have_count(0)
+
+    page.evaluate("""() => sessionStorage.setItem('urjasetu_auth_session', JSON.stringify({
+      username: 'fixture', accessToken: 'fixture', role: 'platform_admin',
+      allowedNodes: ['*'], allowedVerticals: ['*'], selectedVertical: 'energy', isReplayMode: false
+    }))""")
+    page.route("**/fl/rounds/*", lambda r: r.fulfill(status=403, json={}))
+    page.route("**/fl/start", lambda r: r.fulfill(status=503, json={}))
+    page.reload()
+    page.get_by_text("Live Flower API", exact=True).click()
+    expect(page.get_by_text("Unable to read rounds.", exact=False)).to_be_visible()
+    page.get_by_text("Start Live FL", exact=False).click()
+    expect(page.get_by_text("Start unconfirmed.", exact=False)).to_be_visible()
+    page.get_by_label("Switch role", exact=True).click()
+    assert page.evaluate("sessionStorage.getItem('urjasetu_auth_session')") is None
+    print("PASS shell routes, district maps, session recovery, FL playback and API failures")
+
+
 def main():
     assert Path("dist/index.html").is_file()
     with tempfile.TemporaryDirectory() as folder, socket.socket() as sock:
@@ -33,7 +87,8 @@ def main():
                 )
                 page = browser.new_page()
                 page.set_default_timeout(9000)
-                page.route("https://**/*", lambda r: r.abort())
+                origin = f"http://127.0.0.1:{sock.getsockname()[1]}/"
+                page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.on("dialog", lambda d: d.accept())
@@ -140,6 +195,7 @@ def main():
                 expect(page.locator(".readings")).to_have_count(0)
                 tab("Scenario lab")
                 expect(page.get_by_text("Scenario Lab locked")).to_be_visible()
+                check_shell(page, f"http://127.0.0.1:{sock.getsockname()[1]}")
                 assert not errors, errors
                 browser.close()
                 print(
