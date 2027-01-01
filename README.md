@@ -103,8 +103,16 @@ make demo-scenario-5min     # ~5-minute deep technical walkthrough
 
 ### 4. Run Full Test Suite & 50-Node Scalability Benchmark
 ```bash
-make test                   # Python pytest + Phase 8 CI E2E smoke + npm test
+make test                   # Python, prototype, E2E, frontend and graph tests
 make scale-test             # 50-node ONNX + API + X25519 SecAgg benchmark
+```
+
+For PowerShell or Linux without Make, install `requirements.txt` in the active Python 3.11 environment and run `npm ci`. In a fresh development checkout, generate the test certificates with `python scripts/generate_certs.py`. Run the same suites with these commands.
+
+```sh
+python -m pytest -v
+npm test
+node --import tsx --test src/views/amravati/graph.test.mjs
 ```
 
 ---

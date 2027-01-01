@@ -22,8 +22,7 @@ jobs:
       - name: Generate dev certificates & Ed25519 keys
         run: python scripts/generate_certs.py
       - name: Run full pytest suite (Phases 1-8 + E2E Smoke)
-        run: |
-          pytest src/fl_pipeline/test_fl.py tests/sensors tests/edge tests/fl_verticals tests/fl_transport tests/security tests/control_plane tests/e2e tests/prototype -v
+        run: python -m pytest -v
 
   firmware:
     runs-on: ubuntu-latest
@@ -48,6 +47,8 @@ jobs:
         run: npm ci
       - name: Run unit tests (RBAC, Replay fallback, Anomaly detection)
         run: npm test
+      - name: Run existing graph regression tests
+        run: node --import tsx --test src/views/amravati/graph.test.mjs
       - name: Run linter
         run: npm run lint
       - name: Production TypeScript + Vite build

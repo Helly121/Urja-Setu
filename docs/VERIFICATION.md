@@ -17,7 +17,7 @@ The implementation uses separate FastAPI processes with same-origin polling and 
 | Check | Observed result |
 |---|---|
 | `python -m pip check` | No broken requirements |
-| `python -m pytest tests src/fl_pipeline/test_fl.py -q` after installing requirements.txt and running `python scripts/generate_certs.py` | 97 passed, 0 failed, 77.06 s. One Starlette TestClient deprecation warning |
+| `python -m pytest -v` after installing requirements.txt and running `python scripts/generate_certs.py` | 97 passed, 0 failed, 44.62 s. One Starlette TestClient deprecation warning |
 | `npm test` | 28 passed, 0 failed |
 | `node --import tsx --test src/views/amravati/graph.test.mjs` | 3 passed, 0 failed |
 | `npm run lint` | 0 errors, 3 existing warnings in Amravati files (down from 17 across the repository) |
@@ -26,6 +26,8 @@ The implementation uses separate FastAPI processes with same-origin polling and 
 | `python -m prototype.demo` | 10 scenario steps completed. Stop ACK mask 0, shed ACK mask 1, 3 isolated samples, duplicate 422 and unauthorized 401, three synthetic energy clients, overcurrent trip with both outputs off |
 | `python -m platformio run -d firmware` in separate PlatformIO 6.1.18 environment | 2 succeeded, 0 failed. Industrial RAM 22,572 B, flash 299,789 B. Energy RAM 21,984 B, flash 291,533 B. OneWire extra-token warnings |
 | Optional MLflow 2.22.2 local SQLite | Registered synthetic-industrial version 1. SQLAlchemy 2.1 initially failed the MLflow import, fixed with 2.0.x |
+
+Default pytest discovery previously collected 88 tests and omitted the control-plane and end-to-end directories. It now collects 97 tests. The explicit suite also passed all 97. The GitHub workflow and `make test` use the same discovery settings. The MinGW Make dry run resolved the three expected commands and `mingw32-make test-frontend` passed both JavaScript suites. These are local results.
 
 The 42 prototype Python tests include strict wire framing and identity, a mocked pyserial port, reboot/link cases, stale, duplicate and unsupported tickets, manual cutoff, watchdog, rejection, loss of ACK, malformed input, sensor failures, thermal, stall and current trips, shutdown, recovery, scoped API, replay, privacy rejection, partition and fresh sync, verified loopback TLS, ONNX parity, corrupted profile rejection, local candidate selection and rollback. Physical-schema fixtures use synthetic data and temporary storage. Browser coverage runs the built React app against two virtual workers, checks charts, confirms motor stop and energy shedding through the review workflow and subsequent output telemetry, verifies audit chains, runs synthetic training and benchmarking, downloads JSON and checks the 390 px mobile layout and viewer restrictions. Extra cases cover expired and consumed challenges, decline, timed fault recovery, explicit job isolation, audit corruption, domain separation and CSV export.
 
