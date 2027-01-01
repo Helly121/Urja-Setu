@@ -16,6 +16,7 @@ from security.audit import AuditLogger
 
 from .device import FIELDS, OPS, USB, ZONES, Board, Virtual, encode, parse
 from .model import ROOT, Features, contributions, directory, load
+from .wireless import VirtualWireless, Wireless
 
 
 class Summary(BaseModel):
@@ -115,9 +116,15 @@ class Edge:
             root,
             clock,
         )
-        self.board: Board | None = (
+        self.radio = None
+        if source == "physical" and port and port.startswith("wifi:"):
+            self.radio = Wireless(root, zone, port[5:])
+        elif source == "virtual" and port == "wifi":
+            self.radio = VirtualWireless(zone)
+        self.board: Board | None = self.radio or (
             Virtual(zone, self.elapsed) if source == "virtual" else None
         )
+        self.rtt = deque(maxlen=120)
         self.last_error = None
         self.audit = AuditLogger(root / f"{source}-{zone}.log")
         self.db = root / (source + ".db")
@@ -273,7 +280,10 @@ class Edge:
             self.errors += 1
             self.last = "link lost · output unknown"
             self.last_error = category
-            if self.source == "physical" and self.board:
+            self.rtt.clear()
+            if self.radio:
+                self.radio.drop()
+            elif self.source == "physical" and self.board:
                 board, self.board = self.board, None
                 with suppress(OSError):
                     board.close()
@@ -303,6 +313,13 @@ class Edge:
             OverflowError,
         ) as exc:
             # Only persist a closed diagnostic category, never a packet or exception text.
+            if (
+                isinstance(exc, TimeoutError)
+                and self.radio
+                and self.radio.stream is None
+                and not self.online
+            ):
+                return  # Waiting for the next authenticated connection.
             category = (
                 "storage"
                 if isinstance(exc, sqlite3.Error)
@@ -347,8 +364,10 @@ class Edge:
             # Consent for starting or rearming applies only to the reviewed
             # output, switch, sensor and interlock state. Always allow stopping.
             unchanged = state == reviewed_mask and x[6:9] == self.frame[6:9]
-            if self.online and 0 <= now - at < 1.6 and (
-                unchanged or act in ("off", "shed")
+            if (
+                self.online
+                and 0 <= now - at < 1.6
+                and (unchanged or act in ("off", "shed"))
             ):
                 op = act
             else:
@@ -360,7 +379,10 @@ class Edge:
         if stopping and stopping.is_set():
             op = "off"
         packet = encode([1, zone, boot, seq, op])
-        ack = parse(self.board.exchange(packet), zone, True)
+        sent = time.perf_counter_ns()
+        response = self.board.exchange(packet)
+        elapsed_ms = (time.perf_counter_ns() - sent) / 1e6
+        ack = parse(response, zone, True)
         if ack[2:4] != [boot, seq]:
             raise ValueError("ack mismatch")
         if ack[4] == "ack" and (
@@ -378,6 +400,7 @@ class Edge:
             self.log("response", op=op, result=ack[4], state=ack[5], boot=boot, seq=seq)
         if op in ("sync", "ping") and ack[4] != "ack":
             raise ValueError("handshake")
+        self.rtt.append(elapsed_ms)
         self.received = now
         self.frame = x
         self.online = True
@@ -449,7 +472,18 @@ class Edge:
                 if self.until
                 else None,
                 nonce=self.challenge if valid else None,
-                port=self.port,
+                port=None if self.radio else self.port,
+                transport="wifi"
+                if self.radio
+                else "usb"
+                if self.source == "physical"
+                else "virtual",
+                identity=self.radio.identity if self.radio else self.zone,
+                authErrors=self.radio.auth_errors if self.radio else 0,
+                ackMs=round(self.rtt[-1], 3) if valid and self.rtt else None,
+                ackP95=round(float(np.percentile(self.rtt, 95)), 3)
+                if valid and self.rtt
+                else None,
                 ack=self.last,
                 enabled=self.frame[6] if self.frame else 0,
                 health=self.frame[7] if self.frame else 0,
@@ -479,7 +513,7 @@ class Edge:
         try:
             while not stop.is_set():
                 self.tick(stop)
-                if self.source == "virtual" or not self.online:
+                if not self.radio and (self.source == "virtual" or not self.online):
                     stop.wait(1)
         finally:
             if self.board:

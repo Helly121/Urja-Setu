@@ -241,7 +241,7 @@ export function Privacy({ props, verify }: { props: PanelProps; verify: () => Pr
         <section className="box">
           <h3>Data boundary</h3>
           <p>
-            Raw samples, USB details, fitted parameters and command credentials stay on the local edge.
+            Raw samples, device connection details, fitted parameters and command credentials stay on the local edge.
           </p>
           <h3>Permitted summary fields</h3>
           <div className="buttons">

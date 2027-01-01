@@ -16,6 +16,27 @@ constexpr char zone[] = "energy";
 constexpr int channels = 2;
 #endif
 
+#ifdef URJA_WIFI
+#include "wireless.h"
+#endif
+
+void emit(bool reply, const char *format, ...) {
+  va_list args;
+  va_start(args, format);
+#ifdef URJA_WIFI
+  radio::Packet packet{radio::current, {}};
+  int n = vsnprintf(packet.data, sizeof packet.data, format, args);
+  if (packet.generation && packet.generation == radio::active.load() &&
+      n > 0 && n < (int)sizeof packet.data)
+    xQueueOverwrite(reply ? radio::replies : radio::frames, &packet);
+#else
+  char data[256];
+  int n = vsnprintf(data, sizeof data, format, args);
+  if (n > 0 && n < (int)sizeof data) Serial.print(data);
+#endif
+  va_end(args);
+}
+
 constexpr int outputs[] = {25, 26}, enables[] = {32, 33};
 uint32_t boot, seq, consumed, reported, contact, started;
 int mask, enabled, health;
@@ -179,7 +200,7 @@ void command(const char *line) {
     }
     if (!strcmp(result,"ack")) contact = now;
   }
-  Serial.printf("[1,\"%s\",%u,%u,\"%s\",%d]\n", zone, boot, ticket, result, mask);
+  emit(true, "[1,\"%s\",%u,%u,\"%s\",%d]\n", zone, boot, ticket, result, mask);
 }
 
 void setup() {
@@ -205,6 +226,9 @@ void setup() {
   probe.requestTemperatures();
   conversion = millis();
 #endif
+#ifdef URJA_WIFI
+  radio::begin();
+#endif
   esp_task_wdt_init(5, true);
   esp_task_wdt_add(NULL);
 }
@@ -213,6 +237,19 @@ void loop() {
   esp_task_wdt_reset();
   sample(millis());
   guard(millis());
+#ifdef URJA_WIFI
+  uint32_t link = radio::active.load();
+  if (link != radio::current) {
+    synced = false;
+    trip("timeout");
+    consumed = seq;
+    radio::current = link;
+  }
+  radio::Packet request;
+  if (link && xQueueReceive(radio::requests, &request, 0) == pdTRUE &&
+      request.generation == link && link == radio::active.load())
+    command(request.data);
+#else
   static char line[128];
   static size_t len;
   for (int n = 0; n < 128 && Serial.available(); ++n) {
@@ -223,11 +260,12 @@ void loop() {
     } else if (!ch) len = sizeof line;
     else if (len < sizeof line) line[len++] = ch;
   }
+#endif
   uint32_t now = millis();
   if (now - reported >= 1000) {
     reported = now;
     ++seq;
-    Serial.printf("[1,\"%s\",%u,%u,%u,%d,%d,%d,\"%s\",[%.5f,%.5f,%.3f,%.3f]]\n",
+    emit(false, "[1,\"%s\",%u,%u,%u,%d,%d,%d,\"%s\",[%.5f,%.5f,%.3f,%.3f]]\n",
                   zone, boot, seq, now, mask, enabled, health, fault, a,b,c,d);
   }
   delay(1);

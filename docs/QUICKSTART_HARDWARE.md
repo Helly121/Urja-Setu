@@ -24,6 +24,10 @@ npm run prototype
 
 Use an installed Python 3.11 executable in place of the Windows launcher if needed. Open [Live Prototype](http://127.0.0.1:8765/#/live-prototype). The same FastAPI process serves the built bundle. Paste the contents of the indicated local key file into Service key. In PowerShell use `Get-Content .prototype/virtual-operator.key`, on Linux `cat .prototype/virtual-operator.key`. Treat keys as passwords. Viewer access uses `.prototype/viewer.key`. Local controls require the separate operator credential even when the simulation UI says admin. Never paste keys into chat, URLs or tickets. Protect the directory with per-user permissions. Closing a tab only disconnects the view. Stop outputs before exiting the service.
 
+## Wi-Fi with a local hotspot
+
+Follow [wireless setup](WIFI_SETUP.md) for both laptops. Flash `industrial_wifi` and `energy_wifi` and provision each board once over USB with the local laptop IP and its own ID. Start each edge with `python -m prototype.server physical --industrial wifi:motor-01` or `python -m prototype.server physical --energy wifi:loads-01` using the provisioned ID. Run `npm run prototype:wifi` to exercise both links on loopback without boards.
+
 ## Firmware and local USB
 
 Read [bench safety](HARDWARE_SETUP.md) first. Disconnect load power. Install PlatformIO in a **separate** Python environment. In PowerShell use the following commands.

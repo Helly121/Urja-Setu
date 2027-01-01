@@ -4,9 +4,9 @@
 
 ## Power and cutoff
 
-Power each ESP32 via USB. Use a separate regulated, fused, current-limited 5 V supply sized for starting current, driver losses, both loads and relay coils. Never bridge positive supply rails or run load current through USB, GPIO or a solderless breadboard. Tie ESP ground, sensor ground, driver ground and supply negative at a low-impedance common point per bench. Route motor return separately from sensor return. If using genuinely isolated relays follow their isolation design and verify input-side reference. Use only 3.3 V signals and pull-ups at the ESP. Measure module outputs before connection. Level-shift or replace incompatible breakouts.
+Power each ESP32 via USB. For [Wi-Fi](WIFI_SETUP.md), the USB input can be powered independently of the laptop after flashing and pairing. Use a separate regulated, fused, current-limited 5 V supply sized for starting current, driver losses, both loads and relay coils. Never bridge positive supply rails or run load current through USB, GPIO or a solderless breadboard. Tie ESP ground, sensor ground, driver ground and supply negative at a low-impedance common point per bench. Route motor return separately from sensor return. If using genuinely isolated relays follow their isolation design and verify input-side reference. Use only 3.3 V signals and pull-ups at the ESP. Measure module outputs before connection. Level-shift or replace incompatible breakouts.
 
-Use a maintained, DC-rated, two-pole cutoff for each enable. One pole physically opens VM or the corresponding load supply in OFF. The second dry pole connects the indicated GPIO to GND only in RUN. Add an external 10 kΩ pull-up to 3.3 V on each sense input. Fail open. Use an upstream manual-reset no-voltage release to prevent restarting after a load-rail interruption that leaves the ESP powered. A GPIO cannot detect every supply interruption, welded contact or shorted driver. Use a hardware disconnect within reach. Never rely on browser stop or USB loss for emergency isolation.
+Use a maintained, DC-rated, two-pole cutoff for each enable. One pole physically opens VM or the corresponding load supply in OFF. The second dry pole connects the indicated GPIO to GND only in RUN. Add an external 10 kΩ pull-up to 3.3 V on each sense input. Fail open. Use an upstream manual-reset no-voltage release to prevent restarting after a load-rail interruption that leaves the ESP powered. A GPIO cannot detect every supply interruption, welded contact or shorted driver. Use a hardware disconnect within reach. Never rely on browser stop or communications loss for emergency isolation.
 
 ## 01 · Industrial
 
@@ -36,7 +36,8 @@ Verify IN thresholds, current, input pull-ups, JD-VCC jumper and optocoupler wir
 
 - [ ] Verify protective hardware, fan guard, polarity, grounding, insulation, actual shunt and sensor voltages with power isolated as appropriate.
 - [ ] With load circuits disconnected, upload each image, check cold boot, reset, serial open/close, watchdog and application exit with a meter on outputs. No output may assert on boot or reconnect.
-- [ ] Confirm port identity, masks and sensor health. Check each mechanical cutoff interrupts the power path independently with a continuity meter while unpowered.
+- [ ] With loads isolated, check Wi-Fi pairing, loss of hotspot, edge restart and reconnection. Verify outputs stay low until an explicit reset and separate manual start. Record real board ACK timing.
+- [ ] Confirm board identity, masks and sensor health. Check each mechanical cutoff interrupts the power path independently with a continuity meter while unpowered.
 - [ ] Using unloaded outputs first, verify reset alone leaves all off, then explicit enable, manual drop, loss of heartbeat and no automatic re-enable. Check power-return lockout.
 - [ ] Only after those checks, connect normal rated loads under supervision, one branch at a time. Verify direction, noise, temperatures, measured current, normal stop and calibration. Record observed timings and sign off locally.
 - [ ] Keep heat, stall, overcurrent, obstruction, sensor faults and malformed commands in the virtual lab. Do not create dangerous faults on the bench.

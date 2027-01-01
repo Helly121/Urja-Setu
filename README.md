@@ -2,7 +2,7 @@
 
 # ⚡ UrjaSetu: Privacy-Preserving Edge AI Fabric for Energy, Industry and Cities
 
-**PS-06 · USB bench prototype, local anomaly detection, Amravati civic simulation and separate Flower learning experiments.**
+**PS-06 · Wi-Fi and USB bench prototype, local anomaly detection, Amravati civic simulation and separate Flower learning experiments.**
 
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react)](https://react.dev)
@@ -29,9 +29,11 @@ Open [Live Prototype](http://127.0.0.1:8765/#/live-prototype) and enter the loca
 
 Digital twin shows board output states and local sensor traces. Scenario lab injects virtual faults. Decisions records manual review and compares board replies with subsequent telemetry. Models & FL runs separate synthetic experiments. Devices, Privacy and Reports expose service health, audit verification and summary-only downloads. The prototype has no civic data dependency.
 
+For a wireless rehearsal run `npm run prototype:wifi`. It uses two virtual ESP32 peers over mutually authenticated TLS on loopback. For real boards use the [offline hotspot and pairing guide](docs/WIFI_SETUP.md). After one-time provisioning, each board connects to its own laptop without a USB data cable.
+
 [Quickstart and LAN deployment](docs/QUICKSTART_HARDWARE.md) · [Wiring and physical acceptance](docs/HARDWARE_SETUP.md) · [Protocol](docs/PROTOCOL.md) · [Calibration](docs/CALIBRATION.md) · [Model operations](docs/MLOPS.md) · [Demo](docs/DEMO_GUIDE.md) · [Verification](docs/VERIFICATION.md)
 
-Both firmware images compile. Physical safety, wiring, measurements and response times still need bench verification. Physical control requires explicit USB port selection and a separate local operator key. The simulator, replay data, MQTT decisions and FL experiments have no route to the USB outputs.
+All four USB and Wi-Fi firmware targets compile. Physical safety, wiring, measurements and response times still need bench verification. Physical control requires an explicitly paired Wi-Fi identity or USB port and a separate local operator key. The simulator, replay data, MQTT decisions and FL experiments have no route to the physical outputs.
 
 ## Simulation architecture
 

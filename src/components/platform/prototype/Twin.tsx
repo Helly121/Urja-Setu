@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Fan, Zap, CheckCircle2 } from 'lucide-react';
 import {
+  linkLabel,
   zoneState,
   zones,
   type Detail,
@@ -154,7 +155,8 @@ function ZoneTwin({ zone, props }: { zone: Zone; props: PanelProps }) {
           </div>
         </div>
         <span className={'pill ' + (stale ? 'warn' : '')}>
-          {stale ? 'Stale / offline' : data.mode === 'replay' ? 'Replay' : last?.source}
+          {d ? linkLabel(d, data.mode) + ' · ' : ''}
+          {stale ? 'Stale / offline' : d ? 'Online' : data.mode === 'replay' ? 'Replay' : last?.source}
         </span>
       </header>
       <Equipment

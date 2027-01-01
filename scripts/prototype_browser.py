@@ -21,16 +21,24 @@ def check_shell(page, base):
     page.reload()
     expect(page.locator("#root")).not_to_be_empty()
     for route in (
-        "india-grid-explorer", "anomaly-intelligence", "experiments",
-        "trust-model-health", "investigations", "data-sources", "settings",
-        "state-analysis", "federated-learning",
+        "india-grid-explorer",
+        "anomaly-intelligence",
+        "experiments",
+        "trust-model-health",
+        "investigations",
+        "data-sources",
+        "settings",
+        "state-analysis",
+        "federated-learning",
     ):
         page.goto(base + "/#/" + route)
         page.wait_for_function(
             "route => location.hash === '#/' + route && document.querySelector('main')?.innerText.trim().length > 5",
             arg=route,
         )
-        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        page.evaluate(
+            "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        )
         if route == "state-analysis":
             paths = page.locator('main svg[viewBox="0 0 520 580"] path')
             expect(paths.first).to_be_attached()
@@ -64,7 +72,9 @@ def check_shell(page, base):
     expect(page.get_by_text("Start unconfirmed.", exact=False)).to_be_visible()
     page.get_by_label("Switch role", exact=True).click()
     assert page.evaluate("sessionStorage.getItem('urjasetu_auth_session')") is None
-    print("PASS shell routes, district maps, session recovery, FL playback and API failures")
+    print(
+        "PASS shell routes, district maps, session recovery, FL playback and API failures"
+    )
 
 
 def main():
@@ -72,8 +82,12 @@ def main():
     with tempfile.TemporaryDirectory() as folder, socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         keys = {k: secrets.token_hex(32) for k in ["viewer", "operator"]}
+        wifi = "--wifi" in sys.argv
         app = create(
-            "virtual", keys, {"industrial": None, "energy": None}, root=Path(folder)
+            "virtual",
+            keys,
+            dict.fromkeys(("industrial", "energy"), "wifi" if wifi else None),
+            root=Path(folder),
         )
         server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
         worker = threading.Thread(
@@ -88,7 +102,12 @@ def main():
                 page = browser.new_page()
                 page.set_default_timeout(9000)
                 origin = f"http://127.0.0.1:{sock.getsockname()[1]}/"
-                page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
+                page.route(
+                    "**/*",
+                    lambda r: (
+                        r.continue_() if r.request.url.startswith(origin) else r.abort()
+                    ),
+                )
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.on("dialog", lambda d: d.accept())
@@ -140,6 +159,10 @@ def main():
                 page.set_viewport_size({"width": 1500, "height": 1010})
                 shot("entry")
                 login("operator")
+                if wifi:
+                    expect(
+                        page.get_by_text("Virtual Wi-Fi · Online", exact=True)
+                    ).to_have_count(2)
                 act("industrial", "Reset latch", "reset · ack")
                 act("industrial", "Start motor", "on1 · ack")
                 act("energy", "Reset latch", "reset · ack")
@@ -183,6 +206,15 @@ def main():
                 )
                 tab("Devices")
                 expect(page.locator("section.industrial")).to_contain_text("MPU6050")
+                if wifi:
+                    import re
+
+                    for zone in ("industrial", "energy"):
+                        panel = page.locator("section." + zone)
+                        expect(panel).to_contain_text("Mutual TLS")
+                        expect(panel).to_contain_text(
+                            re.compile(r"ACK RTT\s*\d+\.\d+ ms")
+                        )
                 page.set_viewport_size({"width": 390, "height": 840})
                 tab("Digital twin")
                 shot("mobile")

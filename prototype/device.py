@@ -1,4 +1,4 @@
-"""USB wire codec and deterministic, clock-injectable software-in-the-loop boards."""
+"""USB and Wi-Fi wire codec and deterministic, clock-injectable software-in-the-loop boards."""
 
 import json
 import random

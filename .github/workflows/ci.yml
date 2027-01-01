@@ -32,7 +32,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install platformio==6.1.18
-      - run: python -m platformio run -d firmware
+      - name: Compile both ESP32 zones for USB and Wi-Fi
+        run: python -m platformio run -d firmware -e industrial -e energy -e industrial_wifi -e energy_wifi
 
   frontend-web:
     name: React + TypeScript Frontend
