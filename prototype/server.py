@@ -25,6 +25,7 @@ from security.audit import verify_audit_log
 from .device import SCENES, SPECIAL, ZONES, ports
 from .experiments import Experiments
 from .runtime import ROOT, Edge, Store, Summary
+from .wireless import VirtualWireless
 
 
 class Forward:
@@ -103,6 +104,11 @@ def create(
             for w in [*edges.values(), sender]
             if workers and w
         ]
+        tasks.extend(
+            threading.Thread(target=e.radio.emulate, args=(stop,), daemon=True)
+            for e in edges.values()
+            if workers and isinstance(e.radio, VirtualWireless)
+        )
         for t in tasks:
             t.start()
         try:
@@ -110,7 +116,10 @@ def create(
         finally:
             stop.set()
             for t in tasks:
-                t.join(4)
+                t.join(6)
+            for edge in edges.values():
+                if edge.radio:
+                    edge.radio.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.edges = edges
@@ -291,7 +300,9 @@ def create(
             local=local,
             history=history,
             devices={z: e.details() for z, e in edges.items()} if local else {},
-            ports=ports() if local and mode == "physical" else [],
+            ports=ports()
+            if local and mode == "physical" and any(not e.radio for e in edges.values())
+            else [],
             denied=rejected_auth,
             experiments=list(experiments.records) if local and experiments else [],
             busy=bool(local and experiments and experiments.lock.locked()),
@@ -329,6 +340,9 @@ def create(
         gauges = {
             name: Gauge("prototype_" + name, name, ["zone"], registry=registry)
             for name in (
+                "ack_ms",
+                "ack_p95_ms",
+                "auth_errors",
                 "p50",
                 "p99",
                 "throughput",
@@ -342,6 +356,9 @@ def create(
         for z, e in edges.items():
             d = e.details()
             for name, value in {
+                "ack_ms": d["ackMs"],
+                "ack_p95_ms": d["ackP95"],
+                "auth_errors": d["authErrors"],
                 "p50": d["latency"][0] if d["latency"] else None,
                 "p99": d["latency"][-1] if d["latency"] else None,
                 "throughput": d["throughput"],
@@ -369,12 +386,21 @@ def main():
         nargs="?",
     )
     for z in ZONES:
-        p.add_argument("--" + z)
+        p.add_argument("--" + z, help="USB port or wifi:device-id")
+    p.add_argument(
+        "--virtual-wifi",
+        action="store_true",
+        help="Emulate both boards over loopback mTLS",
+    )
     p.add_argument("--source", choices=["virtual", "physical"], default="virtual")
     p.add_argument("--port", type=int, default=8765)
     for k in ("cert", "key", "central", "ca"):
         p.add_argument("--" + k)
     a = p.parse_args()
+    if a.virtual_wifi and a.mode != "virtual":
+        p.error("--virtual-wifi is only allowed in virtual mode")
+    if a.mode != "physical" and any(getattr(a, z) for z in ZONES):
+        p.error("Board assignments require physical mode")
     if a.mode == "ports":
         print(ports())
         return
@@ -383,9 +409,11 @@ def main():
     if a.mode == "physical":
         devices = {z: getattr(a, z) for z in ZONES if getattr(a, z)}
         if not devices or len(set(devices.values())) != len(devices):
-            p.error("give distinct --industrial and/or --energy port")
+            p.error(
+                "give distinct --industrial and/or --energy USB ports or wifi:device-id"
+            )
     elif a.mode == "virtual":
-        devices = dict.fromkeys(ZONES)
+        devices = dict.fromkeys(ZONES, "wifi" if a.virtual_wifi else None)
     source = a.mode if devices else a.source
 
     def secret(role):

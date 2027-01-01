@@ -1,4 +1,4 @@
-> **Scope** · This older conceptual guide is for simulation infrastructure. For PS-06 use [the USB quickstart](QUICKSTART_HARDWARE.md). Never bridge the simulator actuator topic to real devices.
+> **Scope** · This older conceptual guide is for simulation infrastructure. For PS-06 use [the Wi-Fi and USB quickstart](QUICKSTART_HARDWARE.md). Never bridge the simulator actuator topic to real devices.
 
 # Hardware Porting Guide: Deploying `edge/` to Raspberry Pi 4 & NVIDIA Jetson
 

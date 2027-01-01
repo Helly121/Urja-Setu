@@ -4,7 +4,8 @@ Follow [Quickstart](QUICKSTART_HARDWARE.md). With the built app and active Pytho
 
 | Command | Purpose |
 |---|---|
-| `python -m prototype.server virtual` | Two seeded virtual USB devices and local scoring |
+| `python -m prototype.server virtual` | Two seeded virtual devices and local scoring |
+| `python -m prototype.server virtual --virtual-wifi` | Two virtual Wi-Fi devices using mutual TLS on loopback. Inspect ACK RTT in Devices and try disconnect and recovery in Scenario lab |
 | `python -m prototype.server simulation` | Serve the existing UI and open the printed Amravati route manually |
 | `python -m prototype.server replay --source virtual` | Read-only loop over the last locally stored summary history after a virtual run |
 | `python -m prototype.server replay --source physical` | Same for prior local physical summaries, no serial access |

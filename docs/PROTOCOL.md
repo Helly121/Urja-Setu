@@ -1,6 +1,16 @@
-# USB protocol v1
+# Board protocol v1 over USB or Wi-Fi
 
-Use 115200 baud 8N1, one UTF-8 JSON array per LF. The device speaks first at about 1 Hz. Wire and simulator use the same field order. Responses up to 256 bytes, compact commands under 128 bytes. Use decimal unsigned integers without leading zeroes, ASCII operations and no whitespace, BOM or CR. No credentials travel on the wire. Only the supervised local service should have OS access to the serial device. Identity is a zone and random boot session, not cryptographic hardware attestation. Provision one board per zone per deployment.
+Use one UTF-8 JSON array per LF. USB uses 115200 baud 8N1. The device speaks first at about 1 Hz. Wire and simulator use the same field order. Responses up to 256 bytes, compact commands under 128 bytes. Use decimal unsigned integers without leading zeroes, ASCII operations and no whitespace, BOM or CR. No credentials appear in v1 telemetry or command frames. Only the supervised local service should have OS access to the serial device. Identity is a zone and random boot session, not cryptographic hardware attestation. Provision one board per zone per deployment.
+
+## Wireless transport
+
+See [offline pairing](WIFI_SETUP.md). The board connects to the configured edge IPv4 address via TCP (default 9443 Industrial, 9444 Energy). TLS 1.2 or newer with mandatory client certificates wraps the same byte stream. A fresh CA per pairing and pinned leaf fingerprints bind the board ID and zone to the laptop. The board verifies the server name `<zone>.edge.invalid` as a certificate identifier without DNS. No application bytes are exchanged before authentication. No other connection can submit commands to that board over serial in Wi-Fi mode.
+
+The blank Wi-Fi target announces `PROVISION <zone>` over a trusted USB connection. One LF-terminated JSON object under 4095 bytes supplies zone, id, ip, port, host, epoch, ca, pin, cert, key, ssid and password. The target responds `SAVED <zone>` after writing NVS. This setup channel is disabled once configured and is separate from telemetry.
+
+Every connection begins with telemetry and a fresh sync. Use exactly one request and one response per frame without pipelining. The edge allows 1.6 s per telemetry frame and 400 ms per command exchange including partial reads. A disconnect invalidates pending approvals. The ESP32 uses single-entry queues tagged with the TLS session generation. Network retries occur outside the sensor and interlock loop. Loss of the active session latches outputs off, with the independent 3 s heartbeat deadline retained. Reconnection never replays an operation.
+
+Local device status adds transport, identity, authErrors, ackMs and ackP95. RTT is the elapsed time from sending a command to receiving the matching board reply, including device processing. The last 120 exchanges on the current connection feed p95. Prometheus exposes prototype_ack_ms, prototype_ack_p95_ms and prototype_auth_errors per zone. These fields do not extend the central summary schema.
 
 ## Frames
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { zoneState, zones, type PanelProps, type Zone } from '../../../services/prototype';
+import { linkLabel, zoneState, zones, type PanelProps, type Zone } from '../../../services/prototype';
 import { ResponseLine } from './Twin';
 
 export function Ledger({ data }: PanelProps) {
@@ -142,7 +142,7 @@ export function Decisions(props: PanelProps) {
 const common = {
   normal: 'Restore normal sampling without restarting outputs.',
   failure: 'Mark sensors unhealthy and latch the zone off.',
-  disconnect: 'Lose the USB link. The board watchdog expires after three seconds.',
+  disconnect: 'Lose the board connection. The board watchdog expires after three seconds.',
   missing: 'Drop sample frames.',
   malformed: 'Emit truncated JSON.',
   invalid: 'Send an out-of-range measurement.',
@@ -250,6 +250,7 @@ function duration(ms: number) {
 export function Fleet(props: PanelProps) {
   const { data } = props;
   const [assign, setAssign] = useState({ industrial: '', energy: '' });
+  const hasUSB = Object.values(data.devices).some(d => d.transport === 'usb');
   return (
     <>
       <div className="row">
@@ -277,13 +278,27 @@ export function Fleet(props: PanelProps) {
             <section className={'box ' + zone} key={zone}>
               <div className="row">
                 <h2>{zone === 'industrial' ? 'Industrial' : 'Energy'}</h2>
-                <span className="pill">
-                  {stale ? 'Stale' : data.mode === 'replay' ? 'Recorded' : d?.port || last?.source}
+                <span className={'pill ' + (stale ? 'warn' : '')}>
+                  {d && linkLabel(d, data.mode) + ' · '}
+                  {stale ? 'Offline' : data.mode === 'replay' ? 'Recorded' : d ? 'Online' : last?.source}
                 </span>
               </div>
               {d ? (
                 <>
+                  <div className="row">
+                    <span>{d.transport === 'wifi' ? 'Mutual TLS' : 'Device'} · {d.port || d.identity}</span>
+                    {d.transport === 'wifi' && <span>Auth failures · {d.authErrors}</span>}
+                  </div>
                   <div className="facts three">
+                    <div>
+                      ACK RTT<b>{stale || d.ackMs == null ? '—' : d.ackMs.toFixed(2) + ' ms'}</b>
+                    </div>
+                    <div>
+                      RTT p95<b>{stale || d.ackP95 == null ? '—' : d.ackP95.toFixed(2) + ' ms'}</b>
+                    </div>
+                    <div>
+                      Link<b>{stale ? 'Waiting' : 'Streaming'}</b>
+                    </div>
                     <div>
                       Sequence<b>{d.seq ?? '—'}</b>
                     </div>
@@ -343,7 +358,11 @@ export function Fleet(props: PanelProps) {
           );
         })}
       </div>
-      {data.local && data.mode === 'physical' && (
+      {data.local && (
+        <p>ACK RTT measures the command and board reply, including processing. The 95th percentile
+          covers up to 120 exchanges on the current link. Virtual Wi-Fi uses loopback.</p>
+      )}
+      {data.local && hasUSB && data.mode === 'physical' && (
         <section className="box">
           <h2>USB assignment</h2>
           <p>

@@ -11,6 +11,11 @@ export type Sample = {
   source: string;
 };
 export type Detail = {
+  transport: 'wifi' | 'usb' | 'virtual';
+  identity: string;
+  ackMs: number | null;
+  ackP95: number | null;
+  authErrors: number;
   ageMs: number | null;
   deviceMs: number | null;
   seq: number | null;
@@ -135,6 +140,11 @@ export type PanelProps = {
   offline: boolean;
   send: (path: string, body: object) => Promise<boolean>;
 };
+export function linkLabel(device: Detail, mode: string) {
+  if (device.transport === 'wifi') return mode === 'virtual' ? 'Virtual Wi-Fi' : 'Wi-Fi';
+  return device.transport === 'usb' ? 'USB serial' : 'Virtual';
+}
+
 export function zoneState({ data, offline }: PanelProps, zone: Zone) {
   const rows = data.history[zone] ?? [];
   const last = rows.at(-1);
