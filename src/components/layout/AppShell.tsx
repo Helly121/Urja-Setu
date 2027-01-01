@@ -11,6 +11,7 @@ import { InvestigationsPage, DataSourcesPage, SettingsPage } from '../placeholde
 import { StateDeepDive } from '../analysis/StateDeepDive';
 import { MeterIntelligencePage } from '../meters/MeterIntelligencePage';
 import { AmravatiCommandCenter } from '../../views/amravati/AmravatiCommandCenter';
+import { PublicTrafficDashboard } from '../../views/traffic/PublicTrafficDashboard';
 import { NAV_ITEMS, type AmravatiSection } from '../../constants/navigation';
 import { getDefaultRouteForRoleAndVertical, isNavAllowedForRole } from '../../services/rbac';
 import type { NavItemId } from '../../types';
@@ -70,6 +71,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
 
     switch (activeItem) {
+      case 'public-traffic':
+        return <PublicTrafficDashboard session={session} />;
+
       case 'amravati-command-center':
       case 'edge-fleet':
       case 'fleet':

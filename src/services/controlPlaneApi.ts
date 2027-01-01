@@ -46,37 +46,14 @@ export async function loginToControlPlane(
   selectedVertical: Vertical | 'all',
   fetchImpl: typeof fetch = fetch,
 ): Promise<AuthSession> {
+  let resp: Response;
   try {
-    const resp = await fetchImpl(`${API_BASE_URL}/auth/login`, {
+    resp = await fetchImpl(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
-    if (!resp.ok) {
-      const detail = await resp.text();
-      throw new Error(`Authentication failed (${resp.status}): ${detail}`);
-    }
-    const body = (await resp.json()) as {
-      access_token: string;
-      username: string;
-      role: AuthSession['role'];
-      allowed_verticals: string[];
-      allowed_nodes: string[];
-    };
-    return {
-      accessToken: body.access_token,
-      username: body.username,
-      role: body.role,
-      allowedVerticals: body.allowed_verticals,
-      allowedNodes: body.allowed_nodes,
-      isReplayMode: false,
-      selectedVertical,
-    };
   } catch (err) {
-    // Only fall back to Replay Mode on network unavailability; rethrow explicit 401 invalid credentials.
-    if (err instanceof Error && err.message.startsWith('Authentication failed (401)')) {
-      throw err;
-    }
     const preset = ALL_ROLE_ACCOUNTS.find((a) => a.username === username);
     if (!preset || preset.password !== password) {
       throw err instanceof Error ? err : new Error('Control plane unreachable and credentials unknown');
@@ -91,6 +68,27 @@ export async function loginToControlPlane(
       selectedVertical,
     };
   }
+
+  if (!resp.ok) {
+    const detail = await resp.text();
+    throw new Error(`Authentication failed (${resp.status}): ${detail}`);
+  }
+  const body = (await resp.json()) as {
+    access_token: string;
+    username: string;
+    role: AuthSession['role'];
+    allowed_verticals: string[];
+    allowed_nodes: string[];
+  };
+  return {
+    accessToken: body.access_token,
+    username: body.username,
+    role: body.role,
+    allowedVerticals: body.allowed_verticals,
+    allowedNodes: body.allowed_nodes,
+    isReplayMode: false,
+    selectedVertical,
+  };
 }
 
 async function fetchJsonWithFallback<T>(

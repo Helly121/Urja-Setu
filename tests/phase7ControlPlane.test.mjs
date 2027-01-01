@@ -130,6 +130,14 @@ describe('Phase 7 Replay-Mode Fallback & Decision Approval Flow', () => {
     );
   });
 
+  it('does not treat backend HTTP errors as offline replay mode', async () => {
+    const unavailableFetch = async () => new Response('Backend unavailable', { status: 503 });
+    await assert.rejects(
+      () => loginToControlPlane('admin', 'admin', 'energy', unavailableFetch),
+      /Authentication failed \(503\)/,
+    );
+  });
+
   it('executes decision approval and actuator dispatch against live API and offline replay', async () => {
     const liveSession = {
       accessToken: 'jwt-valid',

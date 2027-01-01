@@ -90,7 +90,7 @@ describe('Amravati Command Center', () => {
     assert.equal(resolveHashRoute('#/smart-city').redirectHash, '#/amravati-command-center?section=kpis');
 
     // Sidebar has no badges and includes restored Anomaly Intelligence & State Deep-Dive panels
-    assert.equal(NAV_ITEMS.length, 10);
+    assert.equal(NAV_ITEMS.length, 11);
     assert.equal(NAV_ITEMS.some((item) => item.id === 'anomaly-intelligence'), true);
     assert.equal(NAV_ITEMS.some((item) => item.id === 'state-analysis'), true);
     assert.equal(NAV_ITEMS.every((item) => item.badge === undefined), true);

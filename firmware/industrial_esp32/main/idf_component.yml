@@ -1,0 +1,6 @@
+dependencies:
+  idf: ">=5.3"
+  esp-idf-lib/mpu6050: "2.1.12"
+  espressif/mqtt: "1.2.0"
+  espressif/onewire_bus: "1.1.2"
+  espressif/ds18b20: "0.4.0"

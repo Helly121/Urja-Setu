@@ -14,7 +14,19 @@ import json
 import os
 from pathlib import Path
 from typing import Any
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, create_engine, select, update
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    Integer,
+    String,
+    Text,
+    create_engine,
+    inspect,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from edge.schemas import EdgeOutput, NodeHeartbeat, assert_no_raw_fields
@@ -92,7 +104,13 @@ class NodeHeartbeatRow(Base):
     inference_latency_p50_ms: Mapped[float] = mapped_column(Float, nullable=False)
     inference_latency_p95_ms: Mapped[float] = mapped_column(Float, nullable=False)
     queue_depth: Mapped[int] = mapped_column(Integer, nullable=False)
+    industrial_observation_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
     model_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    inference_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="available", server_default=text("'available'")
+    )
     last_fl_round: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     local_alerts_count: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -219,6 +237,29 @@ class ControlPlaneStore:
             connect_args={"check_same_thread": False},
         )
         Base.metadata.create_all(self.engine)
+        heartbeat_columns = {
+            column["name"] for column in inspect(self.engine).get_columns("node_heartbeats")
+        }
+        heartbeat_migrations = {
+            "inference_status": (
+                "VARCHAR(24) NOT NULL DEFAULT 'available'"
+            ),
+            "industrial_observation_count": "INTEGER NOT NULL DEFAULT 0",
+        }
+        missing_heartbeat_columns = {
+            name: definition
+            for name, definition in heartbeat_migrations.items()
+            if name not in heartbeat_columns
+        }
+        if missing_heartbeat_columns:
+            with self.engine.begin() as connection:
+                for name, definition in missing_heartbeat_columns.items():
+                    connection.execute(
+                        text(
+                            f"ALTER TABLE node_heartbeats ADD COLUMN "
+                            f"{name} {definition}"
+                        )
+                    )
         self.SessionLocal = sessionmaker(bind=self.engine, expire_on_commit=False)
         self.seed_users()
 
@@ -273,7 +314,9 @@ class ControlPlaneStore:
                     inference_latency_p50_ms=hb.inference_latency_p50_ms,
                     inference_latency_p95_ms=hb.inference_latency_p95_ms,
                     queue_depth=hb.queue_depth,
+                    industrial_observation_count=hb.industrial_observation_count,
                     model_version=hb.model_version,
+                    inference_status=hb.inference_status,
                     last_fl_round=hb.last_fl_round,
                     status=hb.status,
                     local_alerts_count=hb.local_alerts_count,
@@ -291,7 +334,9 @@ class ControlPlaneStore:
                 row.inference_latency_p50_ms = hb.inference_latency_p50_ms
                 row.inference_latency_p95_ms = hb.inference_latency_p95_ms
                 row.queue_depth = hb.queue_depth
+                row.industrial_observation_count = hb.industrial_observation_count
                 row.model_version = hb.model_version
+                row.inference_status = hb.inference_status
                 row.last_fl_round = hb.last_fl_round
                 row.status = hb.status
                 row.local_alerts_count = hb.local_alerts_count
@@ -353,7 +398,9 @@ class ControlPlaneStore:
                     "inference_latency_p50_ms": r.inference_latency_p50_ms,
                     "inference_latency_p95_ms": r.inference_latency_p95_ms,
                     "queue_depth": r.queue_depth,
+                    "industrial_observation_count": r.industrial_observation_count,
                     "model_version": r.model_version,
+                    "inference_status": r.inference_status,
                     "last_fl_round": r.last_fl_round,
                     "status": r.status,
                     "local_alerts_count": r.local_alerts_count,

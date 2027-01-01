@@ -42,7 +42,10 @@ export const EdgeFleetView: React.FC<EdgeFleetViewProps> = ({ session, onReplayD
                 ...n,
                 status: 'offline_buffered',
                 queue_depth: n.queue_depth + 2,
-                local_alerts_count: n.local_alerts_count + 1,
+                local_alerts_count:
+                  n.inference_status === 'unavailable'
+                    ? n.local_alerts_count
+                    : n.local_alerts_count + 1,
                 ts: new Date().toISOString(),
               }
             : n,
@@ -83,7 +86,7 @@ export const EdgeFleetView: React.FC<EdgeFleetViewProps> = ({ session, onReplayD
             Edge Runtime Health &amp; Partition Resilience
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Autonomous edge nodes running ONNX INT8 inference locally. Zero raw telemetry leaves any enclave.
+            Nodes run local inference when a compatible model is available. Raw telemetry stays on the edge.
           </p>
         </div>
 
@@ -100,6 +103,7 @@ export const EdgeFleetView: React.FC<EdgeFleetViewProps> = ({ session, onReplayD
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {nodes.map((node) => {
           const isCut = Boolean(partitionedMap[node.node_id]) || node.status === 'offline_buffered';
+          const inferenceUnavailable = node.inference_status === 'unavailable';
           const memPct = Math.min(100, Math.round((node.memory_mb / node.memory_budget_mb) * 100));
           return (
             <div
@@ -117,7 +121,9 @@ export const EdgeFleetView: React.FC<EdgeFleetViewProps> = ({ session, onReplayD
                     </span>
                   </div>
                   <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                    {node.model_version} · FL Rd #{node.last_fl_round}
+                    {inferenceUnavailable
+                      ? 'INFERENCE UNAVAILABLE · MODEL MISSING'
+                      : `${node.model_version} · FL Rd #${node.last_fl_round}`}
                   </div>
                 </div>
 
@@ -156,23 +162,42 @@ export const EdgeFleetView: React.FC<EdgeFleetViewProps> = ({ session, onReplayD
                     <span>ONNX Latency</span>
                   </div>
                   <div className="text-sm font-bold text-white mt-1">
-                    {node.inference_latency_p95_ms.toFixed(3)} ms p95
+                    {inferenceUnavailable
+                      ? 'N/A · no model loaded'
+                      : `${node.inference_latency_p95_ms.toFixed(3)} ms p95`}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-[#050C16] border border-[#12243A]">
                   <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                     <ShieldAlert className="w-3 h-3 text-amber-400" />
-                    <span>SQLite Queue</span>
+                    <span>Outbound Queue</span>
                   </div>
                   <div className="text-sm font-bold text-white mt-1">
-                    {node.queue_depth} queued · {node.local_alerts_count} alerts
+                    {node.queue_depth} awaiting delivery · {node.local_alerts_count} alerts
                   </div>
                 </div>
+                {node.vertical === 'industrial' && (
+                  <div className="p-2.5 rounded-lg bg-[#050C16] border border-[#12243A]">
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                      <HardDrive className="w-3 h-3 text-[#B8FF65]" />
+                      <span>Stored Industrial Observations</span>
+                    </div>
+                    <div className="text-sm font-bold text-white mt-1">
+                      {node.industrial_observation_count ?? 0} stored locally
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="mt-4 pt-3 border-t border-[#14253B] flex items-center justify-between">
                 <span className="text-[10px] font-mono text-slate-400">
-                  {isCut ? 'Local inference active · buffering SQLite' : 'Store-and-forward synced'}
+                  {inferenceUnavailable
+                    ? 'Telemetry ingestion active · observations buffered locally'
+                    : isCut
+                      ? 'Local inference active · buffering SQLite'
+                      : node.queue_depth > 0
+                        ? 'Outbound delivery pending'
+                        : 'Store-and-forward synced'}
                 </span>
                 <button
                   type="button"

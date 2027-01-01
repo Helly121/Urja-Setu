@@ -2,12 +2,12 @@
 ONNX FP32 + INT8 Dynamic Quantization Exporter & Latency Benchmarker for UrjaSetu.
 Exports trained ElectricityAnomalyModel MLPs (PyTorch or NumPy weights path) for:
   - energy (30 dims, trained via DP-FedAvg on src/fl_pipeline/dataset.py)
-  - industrial (16 dims, trained on simulated Amravati MIDC normal vs fault windows)
+  - industrial (13 dims, requires measured raw-v2 waveform training data)
   - civic (12 dims, trained on simulated Amravati traffic/utility normal vs fault windows)
 
 Produces:
-  edge/models/{vertical}_anomaly_fp32.onnx
-  edge/models/{vertical}_anomaly_int8.onnx
+  edge/models/{vertical}_anomaly_{fp32,int8}.onnx
+  edge/models/industrial_anomaly_v2_{fp32,int8}.onnx (13-feature schema)
   edge/benchmarks.json
 """
 
@@ -34,13 +34,11 @@ from edge.features import (
     ENERGY_FEATURE_DIM,
     INDUSTRIAL_FEATURE_DIM,
     extract_civic_features,
-    extract_industrial_features,
 )
 from edge.inference import OnnxInferenceEngine
 from sensors.civic import CivicSimulator
 from sensors.config import PlatformConfig, load_platform_config
 from sensors.control import FaultRegistry
-from sensors.industrial import IndustrialSimulator
 from sensors.schemas import FaultInjectionRequest
 from src.fl_pipeline.client import DiscomClient
 from src.fl_pipeline.dataset import CLIENT_PROFILES, create_federated_splits
@@ -168,38 +166,15 @@ def _train_energy_model(seed: int) -> ElectricityAnomalyModel:
 
 
 def _train_industrial_model(cfg: PlatformConfig, seed: int) -> ElectricityAnomalyModel:
-    x_rows: list[np.ndarray] = []
-    y_rows: list[int] = []
-    reg = FaultRegistry(cfg)
-    sim = IndustrialSimulator(config=cfg, fault_registry=reg, seed=seed)
-    windows: dict[str, deque] = {}
+    from src.fl_pipeline.industrial_fl import (
+        IndustrialTrainingDataUnavailable,
+        create_industrial_splits,
+    )
 
-    for step_idx in range(180):
-        t_s = step_idx * 60.0
-        if step_idx == 60:
-            for node_id, dev_id in sim.device_ids[:3]:
-                reg.inject(FaultInjectionRequest(vertical="industrial", node_id=node_id, device_id=dev_id, fault="bearing_wear", duration=1800), now_s=t_s)
-        elif step_idx == 100:
-            for node_id, dev_id in sim.device_ids[3:6]:
-                reg.inject(FaultInjectionRequest(vertical="industrial", node_id=node_id, device_id=dev_id, fault="overload", duration=1800), now_s=t_s)
-        elif step_idx == 140:
-            for node_id, dev_id in sim.device_ids[6:]:
-                reg.inject(FaultInjectionRequest(vertical="industrial", node_id=node_id, device_id=dev_id, fault="imbalance", duration=1800), now_s=t_s)
-
-        for r in sim.step(t_s, 60.0, fault_clock_s=t_s):
-            win = windows.setdefault(r.device_id, deque(maxlen=cfg.edge.industrial_window_size))
-            win.append(r)
-            if len(win) >= 4:
-                feats = extract_industrial_features(win)
-                x_rows.append(feats.vector)
-                y_rows.append(1 if r.fault_active is not None else 0)
-
-    x_arr = np.vstack(x_rows).astype(np.float32)
-    y_arr = np.array(y_rows, dtype=np.int64)
-    model = ElectricityAnomalyModel(input_dim=INDUSTRIAL_FEATURE_DIM, lr=0.01, seed=seed)
-    for _ in range(25):
-        model.train_epoch(x_arr, y_arr, batch_size=32)
-    return model
+    create_industrial_splits(seed=seed, target="fault", config=cfg)
+    raise IndustrialTrainingDataUnavailable(
+        "Industrial ONNX training requires a measured raw-v2 waveform trainer."
+    )
 
 
 def _train_civic_model(cfg: PlatformConfig, seed: int) -> ElectricityAnomalyModel:
@@ -232,6 +207,29 @@ def _train_civic_model(cfg: PlatformConfig, seed: int) -> ElectricityAnomalyMode
     for _ in range(25):
         model.train_epoch(x_arr, y_arr, batch_size=32)
     return model
+
+
+def _train_available_model_specs(
+    cfg: PlatformConfig, seed: int
+) -> tuple[list[tuple[str, int, ElectricityAnomalyModel]], dict[str, str]]:
+    from src.fl_pipeline.industrial_fl import IndustrialTrainingDataUnavailable
+
+    specs = [("energy", ENERGY_FEATURE_DIM, _train_energy_model(seed))]
+    skipped_models: dict[str, str] = {}
+    try:
+        industrial_model = _train_industrial_model(cfg, seed)
+    except IndustrialTrainingDataUnavailable as exc:
+        skipped_models["industrial"] = str(exc)
+        warnings.warn(
+            f"Skipping Industrial ONNX export: {exc}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    else:
+        specs.append(("industrial", INDUSTRIAL_FEATURE_DIM, industrial_model))
+
+    specs.append(("civic", CIVIC_FEATURE_DIM, _train_civic_model(cfg, seed)))
+    return specs, skipped_models
 
 
 def _benchmark_onnx_model(
@@ -273,11 +271,7 @@ def export_all_models(config: PlatformConfig | None = None) -> dict[str, object]
     bench_cfg = cfg.edge.benchmark
     threads = cfg.edge.resource_budget.soft_cpu_threads
 
-    specs: list[tuple[str, int, ElectricityAnomalyModel]] = [
-        ("energy", ENERGY_FEATURE_DIM, _train_energy_model(seed)),
-        ("industrial", INDUSTRIAL_FEATURE_DIM, _train_industrial_model(cfg, seed)),
-        ("civic", CIVIC_FEATURE_DIM, _train_civic_model(cfg, seed)),
-    ]
+    specs, skipped_models = _train_available_model_specs(cfg, seed)
 
     results: dict[str, object] = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -286,17 +280,26 @@ def export_all_models(config: PlatformConfig | None = None) -> dict[str, object]
         "latency_budget_ms_p95": bench_cfg.latency_budget_ms_p95,
         "timed_runs_per_model": bench_cfg.timed_runs,
         "models": {},
+        "skipped_models": skipped_models,
     }
 
     for vertical, input_dim, model in specs:
-        fp32_path = models_dir / f"{vertical}_anomaly_fp32.onnx"
-        int8_path = models_dir / f"{vertical}_anomaly_int8.onnx"
+        if vertical == "industrial":
+            fp32_path = models_dir / "industrial_anomaly_v2_fp32.onnx"
+            int8_path = models_dir / "industrial_anomaly_v2_int8.onnx"
+        else:
+            fp32_path = models_dir / f"{vertical}_anomaly_fp32.onnx"
+            int8_path = models_dir / f"{vertical}_anomaly_int8.onnx"
 
         export_mlp_weights_to_onnx(
             weights=model.get_weights(),
             input_dim=input_dim,
             output_path=fp32_path,
-            model_name=f"urjasetu_{vertical}_mlp",
+            model_name=(
+                "urjasetu_industrial_mlp_v2"
+                if vertical == "industrial"
+                else f"urjasetu_{vertical}_mlp"
+            ),
         )
 
         # Verify FP32 ONNX output matches source model
@@ -326,7 +329,7 @@ def export_all_models(config: PlatformConfig | None = None) -> dict[str, object]
             2,
         )
 
-        results["models"][vertical] = {  # type: ignore[index]
+        model_result = {
             "input_dim": input_dim,
             "fp32_path": str(fp32_path.relative_to(ROOT)).replace("\\", "/"),
             "int8_path": str(int8_path.relative_to(ROOT)).replace("\\", "/"),
@@ -336,6 +339,9 @@ def export_all_models(config: PlatformConfig | None = None) -> dict[str, object]
             "size_reduction_pct": size_delta_pct,
             "passes_latency_budget": int8_stats["p95_ms"] < bench_cfg.latency_budget_ms_p95,
         }
+        if vertical == "industrial":
+            model_result["feature_schema_version"] = "industrial-v2-13-input"
+        results["models"][vertical] = model_result  # type: ignore[index]
 
     bench_path = ROOT / cfg.edge.benchmarks_path
     bench_path.parent.mkdir(parents=True, exist_ok=True)

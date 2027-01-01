@@ -111,7 +111,9 @@ class NodeHeartbeat(BaseModel):
     inference_latency_p50_ms: float = Field(..., ge=0.0)
     inference_latency_p95_ms: float = Field(..., ge=0.0)
     queue_depth: int = Field(..., ge=0)
+    industrial_observation_count: int = Field(default=0, ge=0)
     model_version: str
+    inference_status: Literal["available", "unavailable"] = "available"
     last_fl_round: int = Field(..., ge=0)
     status: Literal["online", "offline_buffered"]
     local_alerts_count: int = Field(..., ge=0)

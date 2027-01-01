@@ -16,6 +16,7 @@ import argparse
 import asyncio
 from contextlib import asynccontextmanager
 import importlib.util
+import logging
 import json
 from pathlib import Path
 import sys
@@ -36,6 +37,12 @@ from sensors.config import PlatformConfig, load_platform_config
 from sensors.control import ActuatorRegistry, FaultRegistry
 from sensors.schemas import FaultInjectionRequest, Vertical
 from security.audit import verify_audit_log
+from traffic.api import create_public_traffic_router
+from traffic.cleanup import cleanup_expired_sessions
+from traffic.config import TrafficSettings
+from traffic.processing import TrafficProcessingManager
+from traffic.realtime import TrafficMetricsHub
+from traffic.store import TrafficSessionStore
 
 
 def _load_platform_mod(alias: str, filename: str):
@@ -69,6 +76,8 @@ ControlPlaneIngestor = _ingest_mod.ControlPlaneIngestor
 FederationOrchestrator = _orch_mod.FederationOrchestrator
 StartFederationRequest = _orch_mod.StartFederationRequest
 StopFederationRequest = _orch_mod.StopFederationRequest
+
+LOGGER = logging.getLogger(__name__)
 
 
 class DecisionReviewRequest(BaseModel):
@@ -128,6 +137,7 @@ def create_control_plane_app(
     *,
     config: PlatformConfig | None = None,
     db_path: str | Path | None = None,
+    traffic_settings: TrafficSettings | None = None,
     enable_mqtt: bool = False,
     fault_registry: FaultRegistry | None = None,
     actuator_registry: ActuatorRegistry | None = None,
@@ -136,6 +146,15 @@ def create_control_plane_app(
     """Create the unified Phase 6 FastAPI control-plane application."""
     cfg = config or load_platform_config()
     store = ControlPlaneStore(db_path=db_path or cfg.phase6.db_path, config=cfg)
+    traffic_cfg = traffic_settings or TrafficSettings.from_env()
+    traffic_cfg.ensure_storage_dir()
+    traffic_store = TrafficSessionStore(traffic_cfg.database_path)
+    traffic_metrics_hub = TrafficMetricsHub()
+    traffic_processing = TrafficProcessingManager(
+        store=traffic_store,
+        settings=traffic_cfg,
+        on_event=traffic_metrics_hub.broadcast,
+    )
     f_reg = fault_registry or FaultRegistry(cfg)
     a_reg = actuator_registry or ActuatorRegistry()
     ws_hub = WebSocketHub()
@@ -157,15 +176,35 @@ def create_control_plane_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         del app
-        if enable_mqtt:
-            try:
-                ingestor.start_mqtt()
-            except Exception:
-                pass
+        async def cleanup_loop() -> None:
+            while True:
+                await asyncio.sleep(traffic_cfg.cleanup_interval_seconds)
+                try:
+                    await asyncio.to_thread(cleanup_expired_sessions, traffic_store, traffic_cfg)
+                except Exception:
+                    LOGGER.exception("Public Traffic temporary-file cleanup failed")
+
+        cleanup_task: asyncio.Task[None] | None = None
         try:
+            traffic_processing.recover_interrupted_sessions()
+            cleanup_expired_sessions(traffic_store, traffic_cfg)
+            cleanup_task = asyncio.create_task(cleanup_loop(), name="public-traffic-cleanup")
+            if enable_mqtt:
+                try:
+                    ingestor.start_mqtt()
+                except Exception:
+                    pass
             yield
         finally:
+            if cleanup_task is not None:
+                cleanup_task.cancel()
+                try:
+                    await cleanup_task
+                except asyncio.CancelledError:
+                    pass
+            traffic_processing.shutdown()
             ingestor.stop_mqtt()
+            traffic_store.close()
             store.close()
 
     app = FastAPI(
@@ -173,7 +212,8 @@ def create_control_plane_app(
         version=cfg.platform.schema_version,
         description=(
             "PS-06 unified platform API for Energy, Industrial, and Civic Edge AI "
-            "(all telemetry and actuators are simulated)."
+            "(existing telemetry and actuators are simulated; Public Traffic processes only "
+            "operator-supplied video sources)."
         ),
         lifespan=lifespan,
     )
@@ -185,12 +225,27 @@ def create_control_plane_app(
     )
     app.state.config = cfg
     app.state.store = store
+    app.state.traffic_store = traffic_store
+    app.state.traffic_settings = traffic_cfg
+    app.state.traffic_processing = traffic_processing
+    app.state.traffic_metrics_hub = traffic_metrics_hub
     app.state.decisions = decision_engine
     app.state.ingestor = ingestor
     app.state.orchestrator = orch
     app.state.ws_hub = ws_hub
     app.state.fault_registry = f_reg
     app.state.actuator_registry = a_reg
+    app.include_router(
+        create_public_traffic_router(
+            store=traffic_store,
+            settings=traffic_cfg,
+            processing=traffic_processing,
+            metrics_hub=traffic_metrics_hub,
+            current_user_dependency=get_current_user,
+            websocket_verifier=verify_websocket_user,
+            platform_config=cfg,
+        )
+    )
 
     @app.get("/health", tags=["System"])
     def health() -> dict[str, Any]:

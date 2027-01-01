@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Literal
 
+from edge.industrial_contract import INDUSTRIAL_FEATURE_SCHEMA
+
 from .dataset import FEATURE_NAMES as ENERGY_FEATURE_NAMES, create_federated_splits
 from .models import ElectricityAnomalyModel
 
@@ -31,25 +33,6 @@ class VerticalSpec:
     is_simulated: bool = True
 
 
-INDUSTRIAL_FEATURE_SCHEMA: tuple[str, ...] = (
-    "vib_mean_norm",
-    "vib_std_norm",
-    "vib_max_norm",
-    "kurtosis_mean_norm",
-    "current_mean_norm",
-    "current_std_norm",
-    "temp_mean_norm",
-    "temp_slope",
-    "rpm_mean_norm",
-    "pf_mean",
-    "dropout_fraction",
-    "vib_x_temp",
-    "spectral_energy",
-    "dom_freq_ratio",
-    "high_freq_ratio",
-    "spectral_entropy",
-)
-
 CIVIC_FEATURE_SCHEMA: tuple[str, ...] = (
     "vehicles_mean_norm",
     "vehicles_std_norm",
@@ -70,11 +53,19 @@ def _energy_model_factory(input_dim: int = 30, lr: float = 0.005, seed: int = 42
     return ElectricityAnomalyModel(input_dim=input_dim, lr=lr, seed=seed, task="binary")
 
 
-def _industrial_fault_model_factory(input_dim: int = 16, lr: float = 0.008, seed: int = 42) -> ElectricityAnomalyModel:
+def _industrial_fault_model_factory(
+    input_dim: int = len(INDUSTRIAL_FEATURE_SCHEMA),
+    lr: float = 0.008,
+    seed: int = 42,
+) -> ElectricityAnomalyModel:
     return ElectricityAnomalyModel(input_dim=input_dim, lr=lr, seed=seed, task="binary")
 
 
-def _industrial_rul_model_factory(input_dim: int = 16, lr: float = 0.008, seed: int = 42) -> ElectricityAnomalyModel:
+def _industrial_rul_model_factory(
+    input_dim: int = len(INDUSTRIAL_FEATURE_SCHEMA),
+    lr: float = 0.008,
+    seed: int = 42,
+) -> ElectricityAnomalyModel:
     return ElectricityAnomalyModel(input_dim=input_dim, lr=lr, seed=seed, task="regression")
 
 

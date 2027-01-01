@@ -1,0 +1,21 @@
+#pragma once
+
+#include "driver/gpio.h"
+
+#define MPU6050_I2C_PORT       0
+#define MPU6050_SDA_GPIO       GPIO_NUM_21
+#define MPU6050_SCL_GPIO       GPIO_NUM_22
+#define MPU6050_INT_GPIO       GPIO_NUM_27
+#define DS18B20_DATA_GPIO      GPIO_NUM_4
+#define TCRT5000_OUTPUT_GPIO   GPIO_NUM_26
+
+#define INDUSTRIAL_SAMPLE_RATE_HZ       1000U
+#define INDUSTRIAL_SAMPLE_PERIOD_US     1000U
+#define INDUSTRIAL_BLOCK_SAMPLES        1024U
+#define INDUSTRIAL_BLOCK_COUNT          2U
+#define INDUSTRIAL_FIFO_BYTES           1024U
+#define INDUSTRIAL_FIFO_DRAIN_INTERVAL_US 5000U
+#define INDUSTRIAL_FIFO_CHUNK_BYTES     240U
+
+#define INDUSTRIAL_RAW_TOPIC_FORMAT \
+    "urjasetu/industrial/%s/%s/raw/v2"

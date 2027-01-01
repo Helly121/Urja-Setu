@@ -117,6 +117,9 @@
   },
   "industrial": {
     "is_simulated": true,
+    "feature_schema_version": "industrial-v1-16-input",
+    "benchmark_status": "historical",
+    "schema_note": "Historical Industrial training results use the legacy 16-input schema.",
     "seeds": [
       42,
       43,

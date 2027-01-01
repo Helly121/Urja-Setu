@@ -25,6 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from edge.inference import load_vertical_engine
+from edge.features import CIVIC_FEATURE_DIM, ENERGY_FEATURE_DIM, INDUSTRIAL_FEATURE_DIM
 from edge.schemas import EdgeOutput
 from security.secagg import PairwiseSecAggClient, SecAggServerSession
 from security.signing import UpdateVerifier, generate_ed25519_keypair, load_private_key, load_public_key, sign_weights_update
@@ -52,7 +53,11 @@ def run_scale_benchmark(
     cfg = load_platform_config()
     verticals = ["energy", "industrial", "civic"]
     engines = {v: load_vertical_engine(v, config=cfg, prefer_int8=True) for v in verticals}
-    input_dims = {"energy": 30, "industrial": 16, "civic": 12}
+    input_dims = {
+        "energy": ENERGY_FEATURE_DIM,
+        "industrial": INDUSTRIAL_FEATURE_DIM,
+        "civic": CIVIC_FEATURE_DIM,
+    }
 
     rng = np.random.default_rng(cfg.platform.seed)
     app_mod = _load_platform_app_mod()

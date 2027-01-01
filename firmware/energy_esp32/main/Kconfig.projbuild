@@ -1,0 +1,45 @@
+menu "UrjaSetu Energy Configuration"
+
+config URJASETU_WIFI_SSID
+    string "Wi-Fi SSID"
+    default ""
+
+config URJASETU_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config URJASETU_MQTT_URI
+    string "MQTT broker URI"
+    default ""
+    help
+        Use mqtt:// for an isolated LAN broker or mqtts:// with certificate
+        verification. Do not expose credentials over an untrusted network.
+
+config URJASETU_MQTT_USERNAME
+    string "MQTT username"
+    default ""
+
+config URJASETU_MQTT_PASSWORD
+    string "MQTT password"
+    default ""
+
+config URJASETU_NODE_ID
+    string "UrjaSetu node ID"
+    default "NR"
+
+config URJASETU_DEVICE_ID
+    string "Energy device ID"
+    default "ESP32-ENERGY-01"
+
+config URJASETU_NTP_SERVER
+    string "NTP server"
+    default "pool.ntp.org"
+
+config URJASETU_RELAY_STATE_ACTIVE_LOW
+    bool "External relay feedback is active-low"
+    default n
+    help
+        GPIO34/GPIO35 read isolated, 3.3 V external status signals only.
+        This option changes the reported logical state; it does not control a relay.
+
+endmenu

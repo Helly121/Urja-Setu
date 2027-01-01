@@ -79,6 +79,7 @@ export const ROLE_BADGE_LABELS: Record<UserRole, string> = {
 
 const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
   platform_admin: new Set<NavItemId>([
+    'public-traffic',
     'amravati-command-center',
     'edge-fleet',
     'live-operations',
@@ -124,6 +125,7 @@ const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
     'settings',
   ]),
   civic_authority: new Set<NavItemId>([
+    'public-traffic',
     'amravati-command-center',
     'edge-fleet',
     'live-operations',

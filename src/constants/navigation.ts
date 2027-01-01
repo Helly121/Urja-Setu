@@ -9,13 +9,22 @@ import {
   Database,
   Sliders,
   MapPin,
+  Video,
 } from 'lucide-react';
 import type { NavItem, NavItemId } from '../types';
 
 export type AmravatiSection = 'fleet' | 'decisions' | 'privacy' | 'kpis';
 
-// Clean sidebar: Landing button in Sidebar + these 10 primary views (zero sidebar badges)
+// Clean sidebar: Landing button in Sidebar + these 11 primary views (zero sidebar badges)
 export const NAV_ITEMS: NavItem[] = [
+  {
+    id: 'public-traffic',
+    label: 'Public Traffic',
+    shortLabel: 'Traffic',
+    section: 'CORE',
+    icon: Video,
+    description: 'Process authorized video sources with YOLO, ByteTrack and traffic analytics',
+  },
   {
     id: 'amravati-command-center',
     label: 'Amravati Command Center',
