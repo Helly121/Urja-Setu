@@ -34,6 +34,12 @@ For a wireless rehearsal run `npm run prototype:wifi`. It uses two virtual ESP32
 
 All four USB and Wi-Fi firmware targets compile. Physical safety, wiring, measurements and response times still need bench verification. Physical control requires an explicitly paired Wi-Fi identity or USB port and a separate local operator key. The simulator, replay data, MQTT decisions and FL experiments have no route to the physical outputs.
 
+## Civic Intelligence · PS-06 judge demo
+
+Run `npm ci` followed by `npm run civic:demo`, then open [Civic Intelligence](http://127.0.0.1:5179/#/civic-intelligence). Select **Run complete judge demo** for six pairwise-masked federated rounds, held-out validation, five matched synthetic scenarios (fixed / adaptive persistence / adaptive FedAvg), a forbidden-field rejection probe and simulated link-loss recovery. Live twins and a data-lineage inspector explain the synthetic input, forecast, decisions and accepted summaries. Use localhost or HTTPS for Web Crypto.
+
+The civic demo requires no camera or Python runtime; its three logical browser workers are not real municipal sensors. The integrated prototype also serves the route at port 8765. [Data source, algorithm, threat model, results and presentation guide](docs/CIVIC_PS06.md). Run `npm run civic:benchmark` for a reproducible three-worker CLI evaluation. The previous camera/MP4 analysis remains optional at authenticated `#/traffic-video`.
+
 ## Simulation architecture
 
 ```mermaid
@@ -125,7 +131,7 @@ node --import tsx --test src/views/amravati/graph.test.mjs
 | `8000` | HTTP / WS | Control Plane (`platform/app.py`) | JWT RBAC REST API, `/ws/stream`, OpenAPI `/docs` |
 | `8100` | HTTP | Sensor & Partition Control (`sensors/control.py`) | Fault injection (`/inject`), partition (`/partition`), `/actuator` |
 
-## Public Traffic video analytics
+## Optional Public Traffic video analytics
 
 Public Traffic is isolated from Civic anomaly inference and all Energy/Industrial federated-learning flows. It supports authenticated MP4 uploads, browser webcam capture, and authorized RTSP/RTSPS sources; uses Ultralytics YOLO detection and its ByteTrack tracker; and stores session state, traffic metrics and operator acknowledgements in a separate SQLite schema. It does not actuate traffic signals or fabricate metrics when a source/model is unavailable.
 

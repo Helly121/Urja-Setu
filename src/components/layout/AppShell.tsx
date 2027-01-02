@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { LivePrototype } from '../platform/LivePrototype';
+import { CivicIntelligence } from '../../views/civic/CivicIntelligence';
+import { SHELL_ITEMS, type AmravatiSection } from '../../constants/navigation';
 import { Lock } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -16,6 +18,8 @@ import { AmravatiCommandCenter } from '../../views/amravati/AmravatiCommandCente
 import { getDefaultRouteForRoleAndVertical, isNavAllowedForRole } from '../../services/rbac';
 import type { NavItemId } from '../../types';
 import type { AuthSession } from '../../types/platform';
+
+const PublicTrafficDashboard = lazy(() => import('../../views/traffic/PublicTrafficDashboard').then(m => ({ default: m.PublicTrafficDashboard })));
 
 interface AppShellProps {
   activeItem: NavItemId;
@@ -71,6 +75,12 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
 
     switch (activeItem) {
+      case 'public-traffic':
+        return <CivicIntelligence session={session} />;
+      case 'traffic-video':
+        return <Suspense fallback={<div className="p-6 text-slate-400">Loading optional video analytics…</div>}><PublicTrafficDashboard session={session} /></Suspense>;
+      case 'live-prototype':
+        return <LivePrototype />;
 
       case 'amravati-command-center':
       case 'edge-fleet':

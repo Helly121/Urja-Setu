@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Lock, Zap, X, ArrowRight } from 'lucide-react';
-import { DEMO_ACCOUNTS, type DemoAccountPreset } from '../../services/rbac';
+import { Lock, Zap, X, ArrowRight, Factory, Route } from 'lucide-react';
+import { DEMO_ACCOUNTS, ALL_ROLE_ACCOUNTS, type DemoAccountPreset } from '../../services/rbac';
 import { loginToControlPlane } from '../../services/controlPlaneApi';
 import type { AuthSession, Vertical } from '../../types/platform';
 
@@ -12,6 +12,8 @@ interface RoleAccessModalProps {
 
 const VERTICAL_OPTIONS: Array<{ id: Vertical; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: 'energy', label: 'Energy Grid', icon: Zap },
+  { id: 'industrial', label: 'Industrial', icon: Factory },
+  { id: 'civic', label: 'Civic Intelligence', icon: Route },
 ];
 
 export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
@@ -88,7 +90,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
             <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
               1. Target Domain Vertical
             </div>
-            <div className="grid grid-cols-1 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {VERTICAL_OPTIONS.map((v) => {
                 const Icon = v.icon;
                 const active = selectedVertical === v.id;
@@ -96,7 +98,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
                   <button
                     key={v.id}
                     type="button"
-                    onClick={() => setSelectedVertical(v.id)}
+                    onClick={() => {setSelectedVertical(v.id); if(selectedPreset.role!=='platform_admin'&&selectedPreset.role!=='auditor'&&selectedPreset.defaultVertical!==v.id)handleSelectPreset(DEMO_ACCOUNTS[0]);}}
                     className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
                       active
                         ? 'bg-[#0D233D] border-[#38BDF8] text-white'
@@ -117,7 +119,7 @@ export const RoleAccessModal: React.FC<RoleAccessModalProps> = ({
               2. Operator / Authority Role
             </div>
             <div className="grid grid-cols-1 gap-2">
-              {DEMO_ACCOUNTS.map((acct) => {
+              {ALL_ROLE_ACCOUNTS.filter(acct=>acct.role==='platform_admin'||acct.role==='auditor'||acct.defaultVertical===selectedVertical).map((acct) => {
                 const active = selectedPreset.username === acct.username;
                 return (
                   <button

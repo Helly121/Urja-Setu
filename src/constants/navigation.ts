@@ -9,7 +9,7 @@ import {
   Database,
   Sliders,
   MapPin,
-  Video,
+  Route,
 } from 'lucide-react';
 import type { NavItem, NavItemId } from '../types';
 
@@ -19,11 +19,11 @@ export type AmravatiSection = 'fleet' | 'decisions' | 'privacy' | 'kpis';
 export const NAV_ITEMS: NavItem[] = [
   {
     id: 'public-traffic',
-    label: 'Public Traffic',
-    shortLabel: 'Traffic',
+    label: 'Civic Intelligence',
+    shortLabel: 'Civic AI',
     section: 'CORE',
-    icon: Video,
-    description: 'Process authorized video sources with YOLO, ByteTrack and traffic analytics',
+    icon: Route,
+    description: 'Offline predictive traffic control, federated learning and privacy evidence',
   },
   {
     id: 'amravati-command-center',
@@ -109,6 +109,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 // Old routes + merged phase routes redirect into #/amravati-command-center with section anchors
 export const ROUTE_ALIASES: Record<string, string> = {
+  'civic-intelligence': 'public-traffic',
   overview: 'india-grid-explorer',
   'grid-regions': 'india-grid-explorer',
   'meter-intelligence': 'anomaly-intelligence',
@@ -145,6 +146,7 @@ export const SHELL_ITEMS: NavItem[] = [
 
 const VALID_DIRECT_ITEMS: ReadonlySet<string> = new Set([
   ...SHELL_ITEMS.map((item) => item.id),
+  'traffic-video',
   'anomaly-intelligence',
   'meter-intelligence',
   'state-analysis',
