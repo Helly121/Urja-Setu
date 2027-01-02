@@ -79,6 +79,9 @@ export const ROLE_BADGE_LABELS: Record<UserRole, string> = {
 
 const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
   platform_admin: new Set<NavItemId>([
+    'live-prototype',
+    'public-traffic',
+    'traffic-video',
 
     'amravati-command-center',
     'edge-fleet',
@@ -127,6 +130,8 @@ const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
     'settings',
   ]),
   civic_authority: new Set<NavItemId>([
+    'public-traffic',
+    'traffic-video',
 
     'amravati-command-center',
     'edge-fleet',
@@ -138,6 +143,7 @@ const ROLE_ALLOWED_NAV: Record<UserRole, ReadonlySet<NavItemId>> = {
     'settings',
   ]),
   auditor: new Set<NavItemId>([
+    'public-traffic',
     'live-prototype',
     'amravati-command-center',
     'privacy-security-center',
@@ -158,7 +164,7 @@ export function getDefaultRouteForRoleAndVertical(
 ): NavItemId {
   if (role === 'auditor') return 'amravati-command-center';
   if (role === 'industry_operator') return 'amravati-command-center';
-  if (role === 'civic_authority') return 'amravati-command-center';
+  if (role === 'civic_authority') return 'public-traffic';
   if (role === 'utility_admin') return 'india-grid-explorer';
   if (vertical === 'industrial' || vertical === 'civic') return 'amravati-command-center';
   return 'india-grid-explorer';

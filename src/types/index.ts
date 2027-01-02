@@ -1,6 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
 
 export type NavItemId =
+  | 'public-traffic'
+  | 'traffic-video'
+  | 'live-prototype'
 
   | 'amravati-command-center'
   | 'edge-fleet'
