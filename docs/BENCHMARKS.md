@@ -11,10 +11,14 @@ Measured across **500 timed inference runs** (after 30 warmup runs) under the co
 | Model Vertical | Input Dim | FP32 Size (KB) | INT8 Size (KB) | Size Reduction | FP32 p50 / p95 (ms) | INT8 p50 / p95 (ms) | Max \|FP32 - Source\| |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **Energy MLP** | 30 | 17.33 | **7.55** | **56.43%** | 0.0455 / 0.0544 | **0.0545 / 0.0668** | `0.0` |
-| **Industrial MLP** | 16 | 13.83 | **6.68** | **51.70%** | 0.0450 / 0.0536 | **0.0541 / 0.0653** | `0.0` |
+| **Industrial MLP (historical v1)** | 16 | 13.83 | **6.68** | **51.70%** | 0.0450 / 0.0536 | **0.0541 / 0.0653** | `0.0` |
 | **Civic MLP** | 12 | 12.83 | **6.42** | **49.96%** | 0.0450 / 0.0548 | **0.0545 / 0.0673** | `0.0` |
 
 Every INT8 model runs under **0.07 ms p95** (over 290x faster than the 20 ms real-time budget).
+
+The Industrial row is a historical benchmark for the legacy 16-input schema. It is not
+compatible with the current 13-feature Industrial extractor; no v2 ONNX model has been
+trained or benchmarked yet.
 
 ---
 

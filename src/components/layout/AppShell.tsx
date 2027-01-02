@@ -12,7 +12,7 @@ import { InvestigationsPage, DataSourcesPage, SettingsPage } from '../placeholde
 import { StateDeepDive } from '../analysis/StateDeepDive';
 import { MeterIntelligencePage } from '../meters/MeterIntelligencePage';
 import { AmravatiCommandCenter } from '../../views/amravati/AmravatiCommandCenter';
-import { SHELL_ITEMS, type AmravatiSection } from '../../constants/navigation';
+
 import { getDefaultRouteForRoleAndVertical, isNavAllowedForRole } from '../../services/rbac';
 import type { NavItemId } from '../../types';
 import type { AuthSession } from '../../types/platform';
@@ -71,7 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
 
     switch (activeItem) {
-      case 'live-prototype': return <LivePrototype />;
+
       case 'amravati-command-center':
       case 'edge-fleet':
       case 'fleet':

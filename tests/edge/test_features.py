@@ -2,6 +2,7 @@
 
 from collections import deque
 from datetime import datetime, timezone
+import numpy as np
 
 from edge.features import (
     CIVIC_FEATURE_DIM,
@@ -10,12 +11,14 @@ from edge.features import (
     extract_civic_features,
     extract_energy_features,
     extract_industrial_features,
+    extract_simulated_industrial_features,
 )
+from edge.industrial_contract import INDUSTRIAL_FEATURE_CONTRACT, INDUSTRIAL_FEATURE_SCHEMA
 from sensors.civic import CivicSimulator
 from sensors.control import FaultRegistry
 from sensors.energy import EnergySimulator
 from sensors.industrial import IndustrialSimulator
-from sensors.schemas import FaultInjectionRequest
+from sensors.schemas import FaultInjectionRequest, SensorReading
 
 
 def test_energy_features_reuse_domain_features() -> None:
@@ -40,7 +43,7 @@ def test_industrial_statistical_and_spectral_features() -> None:
         for r in sim.step(step * 60.0, 60.0, fault_clock_s=step * 60.0):
             if r.device_id == "MTR-TEX-01":
                 win.append(r)
-    clean_feats = extract_industrial_features(win)
+    clean_feats = extract_simulated_industrial_features(win)
     assert clean_feats.vector.shape == (INDUSTRIAL_FEATURE_DIM,)
 
     reg.inject(
@@ -58,10 +61,42 @@ def test_industrial_statistical_and_spectral_features() -> None:
         for r in sim.step(t_s, 60.0, fault_clock_s=t_s):
             if r.device_id == "MTR-TEX-01":
                 win.append(r)
-    fault_feats = extract_industrial_features(win)
+    fault_feats = extract_simulated_industrial_features(win)
     # Vibration mean & kurtosis features increase under bearing_wear
     assert fault_feats.vector[0] > clean_feats.vector[0]
     assert fault_feats.vector[3] > clean_feats.vector[3]
+
+
+def test_industrial_scalar_readings_are_simulation_only() -> None:
+    reading = SensorReading(
+        node_id="IND-TEST",
+        vertical="industrial",
+        device_id="MTR-TEST",
+        metrics={
+            "vibration_rms": 2.0,
+            "vibration_kurtosis": 3.0,
+            "temperature": 55.0,
+            "rpm": 1600.0,
+        },
+        quality_flag="ok",
+    )
+
+    features = extract_simulated_industrial_features(deque([reading]))
+
+    assert features.vector.shape == (INDUSTRIAL_FEATURE_DIM,) == (13,)
+    with np.testing.assert_raises_regex(
+        ValueError, "decoded raw-v2 waveform blocks"
+    ):
+        extract_industrial_features(deque([reading]))
+
+
+def test_industrial_contract_defines_all_registered_features() -> None:
+    assert tuple(definition.name for definition in INDUSTRIAL_FEATURE_CONTRACT) == (
+        INDUSTRIAL_FEATURE_SCHEMA
+    )
+    assert len(INDUSTRIAL_FEATURE_CONTRACT) == INDUSTRIAL_FEATURE_DIM == 13
+    assert INDUSTRIAL_FEATURE_SCHEMA[5] == "temp_slope"
+    assert INDUSTRIAL_FEATURE_CONTRACT[5].unit == "degC/second"
 
 
 def test_civic_queue_and_flow_features() -> None:

@@ -19,6 +19,14 @@ from sensors.industrial import IndustrialSimulator
 from sensors.schemas import FaultInjectionRequest
 
 
+class IndustrialTestEngine:
+    model_version = "industrial-test-model"
+    backend_name = "test"
+
+    def predict_proba(self, features: object) -> tuple[float, float]:
+        return 0.9, 0.1
+
+
 class MockUplink:
     """Controllable uplink transport for mid-run disconnect & reconnect tests."""
 
@@ -51,7 +59,14 @@ def test_outbound_publishes_never_leak_raw_telemetry(tmp_path: Path) -> None:
     for node_id, readings in specs:
         uplink = MockUplink(available=True)
         buf = LocalSQLiteBuffer(tmp_path / f"{node_id}.db")
-        node = EdgeNodeAgent(node_id=node_id, config=cfg, buffer=buf, uplink=uplink)
+        engine = IndustrialTestEngine() if node_id == "IND-AMR-TEX01" else None
+        node = EdgeNodeAgent(
+            node_id=node_id,
+            config=cfg,
+            engine=engine,
+            buffer=buf,
+            uplink=uplink,
+        )
         matching = [
             r for r in readings if r.node_id == node_id or r.device_id == node_id
         ]
@@ -83,6 +98,7 @@ def test_kill_uplink_mid_run_zero_data_loss_and_local_alerts_fire(tmp_path: Path
     node = EdgeNodeAgent(
         node_id="IND-AMR-TEX01",
         config=cfg,
+        engine=IndustrialTestEngine(),
         buffer=buf,
         uplink=uplink,
         on_local_alert=lambda out: local_alerts_received.append(out.device_id),

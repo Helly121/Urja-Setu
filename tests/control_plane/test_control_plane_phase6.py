@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 import importlib.util
 import json
 from pathlib import Path
+import sqlite3
 import sys
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -48,6 +49,84 @@ def _login(client: TestClient, username: str, password: str) -> str:
 
 def _auth_hdr(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def test_existing_heartbeat_database_migrates_inference_status(
+    tmp_path: Path,
+) -> None:
+    database_path = tmp_path / "legacy-heartbeats.db"
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            """
+            CREATE TABLE node_heartbeats (
+                node_id VARCHAR(64) PRIMARY KEY,
+                vertical VARCHAR(32) NOT NULL,
+                ts DATETIME NOT NULL,
+                cpu_percent FLOAT NOT NULL,
+                memory_mb FLOAT NOT NULL,
+                memory_budget_mb INTEGER NOT NULL,
+                cpus_budget FLOAT NOT NULL,
+                resource_profile VARCHAR(64) NOT NULL,
+                inference_latency_p50_ms FLOAT NOT NULL,
+                inference_latency_p95_ms FLOAT NOT NULL,
+                queue_depth INTEGER NOT NULL,
+                model_version VARCHAR(64) NOT NULL,
+                last_fl_round INTEGER NOT NULL,
+                status VARCHAR(32) NOT NULL,
+                local_alerts_count INTEGER NOT NULL,
+                is_simulated BOOLEAN NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO node_heartbeats VALUES (
+                'IND-AMR-TEX01', 'industrial', ?, 1.0, 32.0, 512, 1.0,
+                'pi4', 0.0, 0.0, 0, 'legacy-model', 0, 'online', 0, 1
+            )
+            """,
+            (datetime.now(timezone.utc).isoformat(),),
+        )
+
+    app_mod = _load_platform_app_mod()
+    app = app_mod.create_control_plane_app(
+        config=load_platform_config(),
+        db_path=database_path,
+        enable_mqtt=False,
+    )
+    try:
+        rows = app.state.store.list_heartbeats(vertical="industrial")
+        assert len(rows) == 1
+        assert rows[0]["inference_status"] == "available"
+        assert rows[0]["industrial_observation_count"] == 0
+
+        heartbeat = NodeHeartbeat(
+            node_id="IND-AMR-TEX01",
+            vertical="industrial",
+            cpu_percent=1.0,
+            memory_mb=32.0,
+            memory_budget_mb=512,
+            cpus_budget=1.0,
+            resource_profile="pi4",
+            inference_latency_p50_ms=0.0,
+            inference_latency_p95_ms=0.0,
+            queue_depth=2,
+            industrial_observation_count=1,
+            model_version="unavailable",
+            inference_status="unavailable",
+            last_fl_round=0,
+            status="online",
+            local_alerts_count=0,
+        )
+        app.state.store.upsert_heartbeat(heartbeat)
+        assert app.state.store.list_heartbeats("industrial")[0][
+            "inference_status"
+        ] == "unavailable"
+        stored_heartbeat = app.state.store.list_heartbeats("industrial")[0]
+        assert stored_heartbeat["queue_depth"] == 2
+        assert stored_heartbeat["industrial_observation_count"] == 1
+    finally:
+        app.state.store.close()
 
 
 def _make_edge_out(
@@ -373,8 +452,20 @@ def test_closed_loop_fault_to_decision_approve_actuator_telemetry_kpi(tmp_path: 
     act_reg = ActuatorRegistry()
     sim = IndustrialSimulator(config=cfg, fault_registry=fault_reg, actuator_registry=act_reg, seed=42)
 
+    class TestInferenceEngine:
+        model_version = "industrial-closed-loop-test"
+        backend_name = "test"
+
+        def predict_proba(self, features: Any) -> tuple[float, float]:
+            return 0.9, 0.1
+
     edge_buf = LocalSQLiteBuffer(tmp_path / "edge_tex.db")
-    edge_agent = EdgeNodeAgent("IND-AMR-TEX01", config=cfg, buffer=edge_buf)
+    edge_agent = EdgeNodeAgent(
+        "IND-AMR-TEX01",
+        config=cfg,
+        engine=TestInferenceEngine(),
+        buffer=edge_buf,
+    )
 
     app = app_mod.create_control_plane_app(
         config=cfg,

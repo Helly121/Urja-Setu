@@ -1,21 +1,19 @@
-"""
-Industrial Predictive Maintenance Federated Learning Benchmarks (Phase 3).
-- Task A: Fault classification (binary anomaly detection on vibration + current + spectral features)
-- Task B: Remaining Useful Life (RUL) regression (ONNX-exportable MLP)
-Evaluated across 5 non-IID factories with distinct machine types, load, noise, and failure rates.
-Reuses DiscomClient & FederatedServer (FedAvg / FedProx / DP clipping + Gaussian noise).
-All data is SIMULATED.
-"""
+"""Industrial FL tasks and explicitly simulation-only legacy benchmark data."""
 
 from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Sequence
 import numpy as np
 
-from edge.features import INDUSTRIAL_FEATURE_DIM, extract_industrial_features
+from edge.features import (
+    INDUSTRIAL_FEATURE_DIM,
+    extract_industrial_features,
+    extract_simulated_industrial_features,
+)
+from edge.industrial_contract import INDUSTRIAL_RAW_METADATA_KEY
 from scripts.export_onnx import export_mlp_weights_to_onnx
 from sensors.config import PlatformConfig, load_platform_config
 from sensors.schemas import SensorReading
@@ -48,14 +46,68 @@ def _tune_binary_threshold(
     return best_thr
 
 
+class IndustrialTrainingDataUnavailable(RuntimeError):
+    """Raised when hardware-compatible Industrial waveform data is unavailable."""
+
+
+def build_industrial_training_features(
+    readings: Sequence[SensorReading],
+) -> np.ndarray:
+    """Build a training vector only from decoded, non-simulated raw-v2 readings."""
+    if not readings:
+        raise ValueError("Industrial training windows cannot be empty")
+    first = readings[0]
+    first_metadata = first.metadata.get(INDUSTRIAL_RAW_METADATA_KEY)
+    if not isinstance(first_metadata, dict):
+        raise IndustrialTrainingDataUnavailable(
+            "Industrial hardware training requires decoded raw-v2 waveform blocks"
+        )
+    first_session = first_metadata.get("session_epoch", first_metadata.get("boot_id"))
+    for reading in readings:
+        raw_metadata = reading.metadata.get(INDUSTRIAL_RAW_METADATA_KEY)
+        if (
+            reading.vertical != "industrial"
+            or reading.is_simulated
+            or not isinstance(raw_metadata, dict)
+        ):
+            raise IndustrialTrainingDataUnavailable(
+                "Industrial hardware training requires decoded raw-v2 waveform blocks"
+            )
+        if (
+            reading.node_id != first.node_id
+            or reading.device_id != first.device_id
+            or raw_metadata.get("session_epoch", raw_metadata.get("boot_id"))
+            != first_session
+        ):
+            raise ValueError(
+                "Industrial training windows must contain one device and boot session"
+            )
+    return extract_industrial_features(deque(readings)).vector.copy()
+
+
 def create_industrial_splits(
     seed: int = 42,
     target: Literal["fault", "rul"] = "fault",
     config: PlatformConfig | None = None,
 ) -> dict[str, Any]:
+    """Refuse to train hardware models from scalar-only synthetic observations."""
+    del seed, target, config
+    raise IndustrialTrainingDataUnavailable(
+        "No measured Industrial waveform-and-label dataset is configured. "
+        "The scalar simulator is available only through "
+        "create_simulated_industrial_splits(); hardware training requires "
+        "labeled raw-v2 waveform windows processed by "
+        "build_industrial_training_features()."
+    )
+
+
+def create_simulated_industrial_splits(
+    seed: int = 42,
+    target: Literal["fault", "rul"] = "fault",
+    config: PlatformConfig | None = None,
+) -> dict[str, Any]:
     """
-    Generate non-IID industrial datasets across 5 simulated factories with zero test-set leakage.
-    Global test set is carved per factory before client train/val splitting.
+    Generate legacy scalar-only data for simulation demonstrations, not hardware training.
     """
     cfg = config or load_platform_config()
     p3 = cfg.phase3.industrial
@@ -140,7 +192,7 @@ def create_industrial_splits(
                     )
                 )
 
-            feats = extract_industrial_features(win)
+            feats = extract_simulated_industrial_features(win)
             x_list.append(feats.vector)
             if target == "fault":
                 y_list.append(1.0 if is_fault else 0.0)
@@ -188,6 +240,7 @@ def create_industrial_splits(
         "client_summaries": summaries,
         "max_rul_hours": p3.max_rul_hours,
         "is_simulated": True,
+        "feature_compatibility": "simulation_only_scalar_vibration",
     }
 
 
@@ -369,7 +422,7 @@ def run_industrial_benchmarks(config: PlatformConfig | None = None) -> dict[str,
     """Run 5-seed Industrial Task A (fault classification) and Task B (RUL regression)."""
     cfg = config or load_platform_config()
     seeds = cfg.phase3.seeds
-    rul_onnx_path = Path(cfg.edge.models_dir) / "industrial_rul_fp32.onnx"
+    rul_onnx_path = Path(cfg.edge.models_dir) / "industrial_rul_v2_fp32.onnx"
 
     task_a_runs = [_run_industrial_task_a_single_seed(s, cfg) for s in seeds]
     task_b_runs = [

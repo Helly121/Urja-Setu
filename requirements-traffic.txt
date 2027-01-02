@@ -1,0 +1,4 @@
+cryptography>=42.0
+opencv-python>=4.8
+scipy>=1.11
+ultralytics==8.4.271

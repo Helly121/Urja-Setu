@@ -32,6 +32,9 @@
     },
     "industrial": {
       "input_dim": 16,
+      "feature_schema_version": "industrial-v1-16-input",
+      "benchmark_status": "historical",
+      "schema_note": "Historical 16-input benchmark; incompatible with the current 13-feature Industrial extractor.",
       "fp32_path": "edge/models/industrial_anomaly_fp32.onnx",
       "int8_path": "edge/models/industrial_anomaly_int8.onnx",
       "fp32_max_abs_diff_vs_source": 0.0,

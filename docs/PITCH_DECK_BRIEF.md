@@ -10,11 +10,11 @@
 |---|---|---|
 | Energy Calibrated DP-FedAvg F1 / ROC-AUC | `src/data/verticalResults.json` | **`0.7123` F1** (`0.8444 ± 0.0295` 5-seed AUC; raw before calibration `0.3009`) |
 | Energy Feeder Theft Precision@10% | `src/data/verticalResults.json` | **`78.73% ± 11.28%`** |
-| Industrial Fault Classification (DP-FedAvg) | `src/data/verticalResults.json` | **`0.9965 ± 0.0018` ROC-AUC · `0.9197 ± 0.0208` F1** |
-| Industrial RUL Late-Warning Penalty | `src/data/verticalResults.json` | **Cut from `18.26` (local-only) to `8.37` (DP-FedProx)** |
+| Industrial Fault Classification (legacy 16-input schema) | `src/data/verticalResults.json` | **`0.9965 ± 0.0018` ROC-AUC · `0.9197 ± 0.0208` F1** |
+| Industrial RUL Late-Warning Penalty (legacy 16-input schema) | `src/data/verticalResults.json` | **Cut from `18.26` (local-only) to `8.37` (DP-FedProx)** |
 | Civic Adaptive Signal Avg Delay Drop | `src/data/verticalResults.json` | **`-12.99%` (`38.39 s` → `33.40 s`)** |
 | Civic Streetlight / Water Peak Energy Saved | `src/data/verticalResults.json` | **`25.0%` streetlight kWh · `100.0%` peak-pump kWh shifted** |
-| Edge ONNX INT8 Size & Latency (Pi-4 Sim) | `edge/benchmarks.json` | **`6.42–7.55 KB` (-50% to -56%) · `0.065–0.067 ms` p95** |
+| Edge ONNX INT8 Size & Latency (Pi-4 Sim; Industrial v1 is legacy 16-input) | `edge/benchmarks.json` | **`6.42–7.55 KB` (-50% to -56%) · `0.065–0.067 ms` p95** |
 | Gradient Inversion Defense Impact | `src/data/attackResults.json` | **Corr drops `0.9914` → `-0.2973` (DP) / `0.1658` (DP+SecAgg)** |
 | Loss-Threshold MIA under DP+SecAgg | `src/data/attackResults.json` | **`0.5000` ROC-AUC · `0.0000` Advantage** |
 | 50-Node Scalability Throughput & SecAgg | `docs/scalability_report.json` | **`127.75 events/s` · `6.61 ms` API p50 · `194.2 ms` 50-client SecAgg round** |

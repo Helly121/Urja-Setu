@@ -1,0 +1,58 @@
+menu "UrjaSetu Industrial Configuration"
+
+config URJASETU_WIFI_SSID
+    string "Wi-Fi SSID"
+    default ""
+
+config URJASETU_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config URJASETU_MQTT_URI
+    string "Local MQTT broker URI"
+    default ""
+    help
+        Use mqtt:// for isolated-LAN testing or mqtts:// with certificate
+        verification. Public/cloud hosts are rejected by the firmware.
+
+config URJASETU_MQTT_USERNAME
+    string "MQTT username"
+    default ""
+
+config URJASETU_MQTT_PASSWORD
+    string "MQTT password"
+    default ""
+
+config URJASETU_NODE_ID
+    string "UrjaSetu node ID"
+    default "industrial-node-01"
+
+config URJASETU_DEVICE_ID
+    string "Device ID"
+    default "esp32-industrial-01"
+
+config URJASETU_MQTT_CUSTOM_CA
+    bool "Use a custom MQTT CA"
+    default n
+    help
+        If enabled, provide main/broker_ca.pem. The CA certificate is public
+        trust material, not a client private key.
+
+config URJASETU_MPU_CALIBRATE_ON_BOOT
+    bool "Calibrate MPU6050 on boot"
+    default n
+    help
+        The motor must be stopped and the MPU6050 rigidly mounted during boot.
+        Calibration changes the sensor offsets and removes gravity.
+
+config URJASETU_RPM_STALE_TIMEOUT_MS
+    int "RPM validity timeout (ms)"
+    range 1000 30000
+    default 3000
+
+config URJASETU_RPM_MIN_EDGE_INTERVAL_US
+    int "Minimum accepted TCRT edge interval (us)"
+    range 100 20000
+    default 500
+
+endmenu

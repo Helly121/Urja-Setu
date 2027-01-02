@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 
 export type NavItemId =
-  | 'live-prototype'
+
   | 'amravati-command-center'
   | 'edge-fleet'
   | 'live-operations'

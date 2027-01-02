@@ -3,10 +3,13 @@
 import json
 from pathlib import Path
 import numpy as np
+import pytest
 
-from edge.inference import load_vertical_engine
+from edge.features import CIVIC_FEATURE_DIM, ENERGY_FEATURE_DIM, INDUSTRIAL_FEATURE_DIM
+from edge.inference import OnnxInferenceEngine, load_vertical_engine
 from scripts.export_onnx import export_mlp_weights_to_onnx
 from sensors.config import load_platform_config
+from src.fl_pipeline.models import ElectricityAnomalyModel
 
 
 def test_benchmarks_json_and_under_20ms_latency() -> None:
@@ -16,19 +19,27 @@ def test_benchmarks_json_and_under_20ms_latency() -> None:
 
     data = json.loads(bench_path.read_text(encoding="utf-8"))
     assert data["is_simulated"] is True
-    for vertical, expected_dim in (("energy", 30), ("industrial", 16), ("civic", 12)):
+    for vertical, expected_dim in (
+        ("energy", ENERGY_FEATURE_DIM),
+        ("industrial", 16),
+        ("civic", CIVIC_FEATURE_DIM),
+    ):
         entry = data["models"][vertical]
         assert entry["input_dim"] == expected_dim
+        if vertical == "industrial":
+            assert entry["feature_schema_version"] == "industrial-v1-16-input"
+            assert entry["benchmark_status"] == "historical"
+            assert "current 13-feature Industrial extractor" in entry["schema_note"]
         assert entry["int8"]["size_kb"] < entry["fp32"]["size_kb"]
         assert entry["int8"]["p95_ms"] < cfg.edge.benchmark.latency_budget_ms_p95
         assert entry["passes_latency_budget"] is True
 
 
-def test_onnx_runtime_inference_latency_all_verticals() -> None:
+def test_onnx_runtime_inference_latency_all_verticals(tmp_path: Path) -> None:
     cfg = load_platform_config()
     rng = np.random.default_rng(42)
 
-    for vertical, dim in (("energy", 30), ("industrial", 16), ("civic", 12)):
+    for vertical, dim in (("energy", ENERGY_FEATURE_DIM), ("civic", CIVIC_FEATURE_DIM)):
         engine = load_vertical_engine(vertical, prefer_int8=True, config=cfg)  # type: ignore[arg-type]
         latencies: list[float] = []
         for _ in range(100):
@@ -38,6 +49,45 @@ def test_onnx_runtime_inference_latency_all_verticals() -> None:
             latencies.append(lat_ms)
         p95 = float(np.percentile(latencies, 95))
         assert p95 < 20.0
+
+    industrial_cfg = load_platform_config()
+    industrial_cfg.edge.models_dir = str(tmp_path)
+    industrial_path = tmp_path / "industrial_anomaly_v2_fp32.onnx"
+    industrial_model = ElectricityAnomalyModel(
+        input_dim=INDUSTRIAL_FEATURE_DIM,
+        seed=42,
+    )
+    export_mlp_weights_to_onnx(
+        industrial_model.get_weights(),
+        INDUSTRIAL_FEATURE_DIM,
+        industrial_path,
+        "industrial_v2_test",
+    )
+    industrial_engine = load_vertical_engine(
+        "industrial",
+        prefer_int8=False,
+        config=industrial_cfg,
+    )
+    assert industrial_engine.model_version == "industrial-feature-v2-fp32"
+    latencies = []
+    for _ in range(100):
+        vec = rng.uniform(0.0, 1.0, size=INDUSTRIAL_FEATURE_DIM).astype(np.float32)
+        prob, lat_ms = industrial_engine.predict_proba(vec)
+        assert 0.0 <= prob <= 1.0
+        latencies.append(lat_ms)
+    assert float(np.percentile(latencies, 95)) < 20.0
+
+
+def test_legacy_16_input_industrial_model_is_rejected(tmp_path: Path) -> None:
+    cfg = load_platform_config()
+    legacy_model = Path(cfg.edge.models_dir) / "industrial_anomaly_fp32.onnx"
+    with pytest.raises(ValueError, match="expects 16 input features.*requires 13"):
+        OnnxInferenceEngine(legacy_model, expected_input_dim=INDUSTRIAL_FEATURE_DIM)
+
+    cfg.edge.models_dir = str(tmp_path)
+    (tmp_path / "industrial_anomaly_int8.onnx").write_bytes(b"legacy model placeholder")
+    with pytest.raises(FileNotFoundError, match="Legacy 16-input Industrial models are not loaded"):
+        load_vertical_engine("industrial", config=cfg)
 
 
 def test_numpy_weights_onnx_export_roundtrip(tmp_path: Path) -> None:

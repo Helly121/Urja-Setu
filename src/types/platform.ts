@@ -29,7 +29,9 @@ export interface EdgeHeartbeat {
   inference_latency_p50_ms: number;
   inference_latency_p95_ms: number;
   queue_depth: number;
+  industrial_observation_count?: number;
   model_version: string;
+  inference_status?: 'available' | 'unavailable';
   last_fl_round: number;
   status: 'online' | 'offline_buffered';
   local_alerts_count: number;

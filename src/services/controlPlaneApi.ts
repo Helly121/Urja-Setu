@@ -67,7 +67,7 @@ export async function loginToControlPlane(
       body: JSON.stringify({ username, password }),
     });
   } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') throw err;
+
     const preset = ALL_ROLE_ACCOUNTS.find((a) => a.username === username);
     if (!preset || preset.password !== password) {
       throw err instanceof Error ? err : new Error('Control plane unreachable and credentials unknown');
@@ -82,20 +82,6 @@ export async function loginToControlPlane(
       selectedVertical,
     };
   }
-  if (!resp.ok) throw new Error(`Authentication failed (${resp.status})`);
-  const body = await resp.json();
-  const session = {
-    accessToken: body?.access_token,
-    username: body?.username,
-    role: body?.role,
-    allowedVerticals: body?.allowed_verticals,
-    allowedNodes: body?.allowed_nodes,
-    isReplayMode: false,
-    selectedVertical,
-  };
-  if (!isAuthSession(session)) throw new Error('Invalid authentication response');
-  return session;
-}
 
 async function fetchJsonWithFallback<T>(
   path: string,

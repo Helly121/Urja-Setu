@@ -9,7 +9,6 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?logo=typescript)](https://www.typescriptlang.org)
 [![Flower FL](https://img.shields.io/badge/Federated%20Learning-Flower%201.32-purple.svg)](https://flower.ai)
 [![Privacy](https://img.shields.io/badge/Privacy-DP%20%2B%20X25519%20SecAgg%20%2B%20Ed25519-green.svg)](docs/THREAT_MODEL.md)
-[![Prototype](https://img.shields.io/badge/Prototype-SIL%20tested-amber.svg)](docs/VERIFICATION.md)
 
 </div>
 
@@ -74,7 +73,6 @@ flowchart LR
     DEC --> RBAC --> ROLES
 ```
 
-The architecture above and the following legacy quickstart use simulated telemetry and actuators. The Live Prototype service has its own source-aware storage and approval path.
 
 ---
 
@@ -126,6 +124,26 @@ node --import tsx --test src/views/amravati/graph.test.mjs
 | `5173` | HTTP | Vite / React Frontend | Multi-vertical role-gated UI + Replay Mode fallback |
 | `8000` | HTTP / WS | Control Plane (`platform/app.py`) | JWT RBAC REST API, `/ws/stream`, OpenAPI `/docs` |
 | `8100` | HTTP | Sensor & Partition Control (`sensors/control.py`) | Fault injection (`/inject`), partition (`/partition`), `/actuator` |
+
+## Public Traffic video analytics
+
+Public Traffic is isolated from Civic anomaly inference and all Energy/Industrial federated-learning flows. It supports authenticated MP4 uploads, browser webcam capture, and authorized RTSP/RTSPS sources; uses Ultralytics YOLO detection and its ByteTrack tracker; and stores session state, traffic metrics and operator acknowledgements in a separate SQLite schema. It does not actuate traffic signals or fabricate metrics when a source/model is unavailable.
+
+Install the optional traffic runtime into the Python environment used to run the control plane:
+
+```powershell
+python -m venv .venv-traffic
+.\.venv-traffic\Scripts\python.exe -m pip install -r requirements.txt -r requirements-traffic.txt
+.\.venv-traffic\Scripts\python.exe platform\app.py --no-mqtt
+```
+
+The runtime uses Ultralytics 8.4.271 under AGPL-3.0. Review that license and its deployment implications before distributing or commercially deploying the application. The application never downloads weights automatically. The official `yolo11n.pt` detection weights can be downloaded from `https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt`; provide that compatible local checkpoint and set `URJASETU_TRAFFIC_MODEL_PATH` if it is not at the default `%LOCALAPPDATA%\UrjaSetu\models\yolo11n.pt` on Windows or `~/.cache/urjasetu/models/yolo11n.pt` on other platforms. The COCO mapping reports cars, motorcycles, buses and trucks; it does not claim auto-rickshaw detection.
+
+Temporary video files default to the operating system temp directory under `urjasetu-public-traffic`. Configure `URJASETU_TRAFFIC_STORAGE_DIR`, `URJASETU_TRAFFIC_VIDEO_RETENTION_HOURS`, `URJASETU_TRAFFIC_METADATA_RETENTION_DAYS`, and `URJASETU_TRAFFIC_CLEANUP_INTERVAL_SECONDS` for deployment policy. The server removes expired files on startup, requests and its periodic cleanup task; metric, recommendation and processing-event history is also pruned to the configured metadata-retention window. Browser-camera sessions fail if no frame arrives within `URJASETU_TRAFFIC_WEBCAM_IDLE_TIMEOUT_SECONDS` (30 seconds by default).
+
+For RTSP source persistence, set `URJASETU_TRAFFIC_CREDENTIAL_KEY` to a Fernet key managed outside the repository/environment file. Generate a key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` and store it using the deployment secret manager. Keep the key stable; rotating it makes previously saved RTSP URLs undecryptable, so reconfigure those sources after rotation. RTSP URLs are encrypted in the Traffic database. RTSP creation is denied unless the hostname is listed in the comma-separated `URJASETU_TRAFFIC_RTSP_ALLOWED_HOSTS`; also restrict network access at the host/firewall level. Browser webcam use requires a browser-supported secure context (HTTPS or localhost) and the operator's explicit camera permission.
+
+Camera lanes, counting lines, meters-per-pixel and congestion thresholds are operator-provided settings. Threshold defaults are heuristics, not calibrated municipal standards. Without configured lane polygons, queue length is unavailable and congestion uses visible tracked vehicles; physical speed is omitted without a measured scale. Face/license-plate blurring is not implemented. Use only authorized footage, and do not treat the advisory recommendations as automatic traffic-control instructions.
 | `1883` | MQTT | Eclipse Mosquitto / `amqtt` Fallback | Local telemetry (`urjasetu/#`) & derived edge outputs |
 | `8883` | MQTT/TLS | Eclipse Mosquitto (Docker) | Mutual TLS + topic ACLs (`deploy/mosquitto/acl`) |
 | `8081` | gRPC | Flower Server — Energy (`platform/fl_server.py`) | Energy federated training rounds |

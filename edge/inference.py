@@ -11,6 +11,7 @@ from typing import Protocol
 import numpy as np
 import onnxruntime as ort
 
+from edge.features import CIVIC_FEATURE_DIM, ENERGY_FEATURE_DIM, INDUSTRIAL_FEATURE_DIM
 from sensors.config import PlatformConfig, load_platform_config
 from sensors.schemas import Vertical
 
@@ -29,6 +30,10 @@ class InferenceEngine(Protocol):
         ...
 
 
+class ModelNotFoundError(FileNotFoundError):
+    """No compatible model file exists at the resolved path."""
+
+
 class OnnxInferenceEngine:
     """ONNX Runtime inference backend tuned for constrained edge devices."""
 
@@ -38,11 +43,17 @@ class OnnxInferenceEngine:
         *,
         model_version: str = "edge-onnx-int8-v1",
         intra_op_threads: int = 1,
+        expected_input_dim: int | None = None,
     ) -> None:
         self.model_path = Path(model_path)
         if not self.model_path.exists():
-            raise FileNotFoundError(
-                f"ONNX model not found at '{self.model_path}'. Run 'python scripts/export_onnx.py' first."
+            guidance = (
+                " The legacy 16-input Industrial model is incompatible with the 13-feature schema."
+                if expected_input_dim == INDUSTRIAL_FEATURE_DIM
+                else ""
+            )
+            raise ModelNotFoundError(
+                f"ONNX model not found at '{self.model_path}'.{guidance}"
             )
         self._model_version = model_version
 
@@ -56,7 +67,17 @@ class OnnxInferenceEngine:
             sess_options=sess_opts,
             providers=["CPUExecutionProvider"],
         )
-        self._input_name = self._session.get_inputs()[0].name
+        input_meta = self._session.get_inputs()[0]
+        self._input_name = input_meta.name
+        input_shape = input_meta.shape
+        model_input_dim = input_shape[-1] if input_shape else None
+        self._input_dim = model_input_dim if isinstance(model_input_dim, int) else None
+        if expected_input_dim is not None and self._input_dim != expected_input_dim:
+            actual_dim = self._input_dim if self._input_dim is not None else "dynamic"
+            raise ValueError(
+                f"ONNX model '{self.model_path}' expects {actual_dim} input features, "
+                f"but this vertical requires {expected_input_dim}; refusing incompatible model."
+            )
         self._output_name = self._session.get_outputs()[0].name
 
     @property
@@ -72,6 +93,13 @@ class OnnxInferenceEngine:
         x = np.asarray(features, dtype=np.float32)
         if x.ndim == 1:
             x = x[None, :]
+        if x.ndim != 2:
+            raise ValueError(f"Expected a 1D or 2D feature array, got shape {x.shape}.")
+        if self._input_dim is not None and x.shape[1] != self._input_dim:
+            raise ValueError(
+                f"Feature vector has {x.shape[1]} inputs, but ONNX model "
+                f"'{self.model_path}' expects {self._input_dim}."
+            )
         t0 = time.perf_counter()
         out = self._session.run([self._output_name], {self._input_name: x})[0]
         latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -93,12 +121,21 @@ def resolve_model_path(
     """Resolve exported ONNX model path (INT8 preferred, FP32 fallback)."""
     cfg = config or load_platform_config()
     models_dir = Path(cfg.edge.models_dir)
-    int8_path = models_dir / f"{vertical}_anomaly_int8.onnx"
-    fp32_path = models_dir / f"{vertical}_anomaly_fp32.onnx"
+    if vertical == "industrial":
+        int8_path = models_dir / "industrial_anomaly_v2_int8.onnx"
+        fp32_path = models_dir / "industrial_anomaly_v2_fp32.onnx"
+    else:
+        int8_path = models_dir / f"{vertical}_anomaly_int8.onnx"
+        fp32_path = models_dir / f"{vertical}_anomaly_fp32.onnx"
     if prefer_int8 and int8_path.exists():
         return int8_path
     if fp32_path.exists():
         return fp32_path
+    if vertical == "industrial":
+        raise ModelNotFoundError(
+            "No versioned 13-feature Industrial ONNX model was found. Expected "
+            f"'{int8_path}' or '{fp32_path}'. Legacy 16-input Industrial models are not loaded."
+        )
     return int8_path if prefer_int8 else fp32_path
 
 
@@ -112,8 +149,19 @@ def load_vertical_engine(
     cfg = config or load_platform_config()
     model_path = resolve_model_path(vertical, prefer_int8=prefer_int8, config=cfg)
     suffix = "int8" if "int8" in model_path.name else "fp32"
+    expected_input_dim = {
+        "energy": ENERGY_FEATURE_DIM,
+        "industrial": INDUSTRIAL_FEATURE_DIM,
+        "civic": CIVIC_FEATURE_DIM,
+    }[vertical]
+    model_version = (
+        f"industrial-feature-v2-{suffix}"
+        if vertical == "industrial"
+        else f"{cfg.edge.model_version}-{suffix}"
+    )
     return OnnxInferenceEngine(
         model_path=model_path,
-        model_version=f"{cfg.edge.model_version}-{suffix}",
+        model_version=model_version,
         intra_op_threads=cfg.edge.resource_budget.soft_cpu_threads,
+        expected_input_dim=expected_input_dim,
     )
