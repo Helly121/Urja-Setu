@@ -162,11 +162,12 @@ export function getDefaultRouteForRoleAndVertical(
   role: UserRole,
   vertical: Vertical | 'all',
 ): NavItemId {
-  if (role === 'auditor') return 'amravati-command-center';
+  if (role === 'auditor') return vertical === 'civic' ? 'public-traffic' : 'amravati-command-center';
   if (role === 'industry_operator') return 'amravati-command-center';
   if (role === 'civic_authority') return 'public-traffic';
   if (role === 'utility_admin') return 'india-grid-explorer';
-  if (vertical === 'industrial' || vertical === 'civic') return 'amravati-command-center';
+  if (vertical === 'civic') return 'public-traffic';
+  if (vertical === 'industrial') return 'amravati-command-center';
   return 'india-grid-explorer';
 }
 

@@ -34,13 +34,11 @@ For a wireless rehearsal run `npm run prototype:wifi`. It uses two virtual ESP32
 
 All four USB and Wi-Fi firmware targets compile. Physical safety, wiring, measurements and response times still need bench verification. Physical control requires an explicitly paired Wi-Fi identity or USB port and a separate local operator key. The simulator, replay data, MQTT decisions and FL experiments have no route to the physical outputs.
 
-## Civic Intelligence · offline adaptive traffic demo
+## Civic Intelligence · PS-06 judge demo
 
-Open [Civic Intelligence](http://127.0.0.1:8765/#/civic-intelligence) from the existing prototype or run the frontend alone with `npm ci`, `npm run build`, and `npm run preview -- --host 127.0.0.1 --port 5179` (then use the same hash route on port 5179). Three browser-local junction workers compare fixed and forecast-guided timing on identical synthetic demand, train a local FedAvg forecast, and demonstrate the summary-only boundary and simulated link-loss recovery. No cameras, online map tiles or Python services are needed for the civic simulation. Results are explicitly synthetic, not calibrated Amravati measurements.
+Run `npm ci` followed by `npm run civic:demo`, then open [Civic Intelligence](http://127.0.0.1:5179/#/civic-intelligence). Select **Run complete judge demo** for six pairwise-masked federated rounds, held-out validation, five matched synthetic scenarios (fixed / adaptive persistence / adaptive FedAvg), a forbidden-field rejection probe and simulated link-loss recovery. Live twins and a data-lineage inspector explain the synthetic input, forecast, decisions and accepted summaries. Use localhost or HTTPS for Web Crypto.
 
-[PS-06 civic demo and limitations](docs/CIVIC_PS06.md) · Reproduce the benchmark: `node --import tsx scripts/civic_benchmark.mjs`.
-
-The previous camera/MP4 analysis remains available as an optional authenticated `#/traffic-video` workspace.
+The civic demo requires no camera or Python runtime; its three logical browser workers are not real municipal sensors. The integrated prototype also serves the route at port 8765. [Data source, algorithm, threat model, results and presentation guide](docs/CIVIC_PS06.md). Run `npm run civic:benchmark` for a reproducible three-worker CLI evaluation. The previous camera/MP4 analysis remains optional at authenticated `#/traffic-video`.
 
 ## Simulation architecture
 

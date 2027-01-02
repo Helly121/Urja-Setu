@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CivicEdge, JUNCTIONS, SCENARIOS, CYCLE, AVAILABLE, MIN_GREEN, PERSISTENCE, dataset, fitLocal, aggregate, evaluate, validSummary, validUpdate, signalAt } from '../src/views/civic/engine.ts';
 import { resolveHashRoute } from '../src/constants/navigation.ts';
-import { isNavAllowedForRole } from '../src/services/rbac.ts';
+import { isNavAllowedForRole, getDefaultRouteForRoleAndVertical } from '../src/services/rbac.ts';
 
 test('civic and physical prototype routes are reachable by intended roles', () => {
   assert.equal(resolveHashRoute('#/civic-intelligence').activeItem, 'public-traffic');
@@ -11,6 +11,7 @@ test('civic and physical prototype routes are reachable by intended roles', () =
   assert.equal(isNavAllowedForRole('public-traffic', 'industry_operator'), false);
   assert.equal(isNavAllowedForRole('traffic-video', 'auditor'), false);
   assert.equal(isNavAllowedForRole('live-prototype', 'platform_admin'), true);
+  for(const role of ['platform_admin','civic_authority','auditor'])assert.equal(getDefaultRouteForRoleAndVertical(role,'civic'),'public-traffic');
 });
 test('paired policies conserve identical arrivals and respect all-red and minimum-green in every scenario', () => {
   for (const scenario of Object.keys(SCENARIOS)) {

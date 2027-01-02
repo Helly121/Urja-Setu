@@ -107,30 +107,38 @@ function stepPolicy(policy: Policy, arrivals: number[], tick: number, capacityRe
 }
 export type Summary = {
   id: JunctionId; source: 'synthetic'; tick: number; arrivals: number;
-  fixedQueue: number; adaptiveQueue: number; nsQueue: number; ewQueue: number;
+  fixedQueue: number; adaptiveQueue: number; nsQueue: number; ewQueue: number; fixedNsQueue: number; fixedEwQueue: number; fixedPhase: Phase; fixedRemaining: number;
   fixedServed: number; adaptiveServed: number; fixedDelay: number; adaptiveDelay: number;
   nsGreen: number; ewGreen: number; phase: Phase; remaining: number;
   sensorHealthy: boolean; controller: 'forecast' | 'fixed-fallback'; reason: string;
   model: 'persistence' | 'fedavg'; alert: boolean; inferenceMs: number;
+  nsObserved: number | null; ewObserved: number | null;
+  nsForecast: number | null; ewForecast: number | null;
+  forecastError: number | null; sensorSamples: number;
+  trainingRows: number; heldOutRows: number;
 };
 const SUMMARY_KEYS = [
-  'id','source','tick','arrivals','fixedQueue','adaptiveQueue','nsQueue','ewQueue','fixedServed','adaptiveServed',
+  'id','source','tick','arrivals','fixedQueue','adaptiveQueue','nsQueue','ewQueue','fixedNsQueue','fixedEwQueue','fixedPhase','fixedRemaining','fixedServed','adaptiveServed',
   'fixedDelay','adaptiveDelay','nsGreen','ewGreen','phase','remaining','sensorHealthy','controller','reason','model','alert','inferenceMs',
+  'nsObserved','ewObserved','nsForecast','ewForecast','forecastError','sensorSamples','trainingRows','heldOutRows',
 ].sort().join(',');
 const REASONS = ['Equal split · awaiting history','Forecast + queue pressure','Sensor unavailable · safe fixed split','Capacity restriction · forecast + queue pressure'];
 export function validSummary(value: unknown): value is Summary {
   if (!value || typeof value !== 'object' || Object.keys(value).sort().join(',') !== SUMMARY_KEYS) return false;
   const s = value as Summary;
-  const ints = [s.tick,s.arrivals,s.fixedQueue,s.adaptiveQueue,s.nsQueue,s.ewQueue,s.fixedServed,s.adaptiveServed,s.nsGreen,s.ewGreen,s.remaining];
+  const ints = [s.tick,s.arrivals,s.fixedQueue,s.adaptiveQueue,s.nsQueue,s.ewQueue,s.fixedServed,s.adaptiveServed,s.fixedNsQueue,s.fixedEwQueue,s.fixedRemaining,s.nsGreen,s.ewGreen,s.remaining,s.sensorSamples,s.trainingRows,s.heldOutRows];
   return JUNCTIONS.some(j => j.id === s.id) && s.source === 'synthetic' &&
     ints.every(v => Number.isSafeInteger(v) && v >= 0) &&
     s.nsGreen + s.ewGreen === AVAILABLE && s.nsGreen >= MIN_GREEN && s.ewGreen >= MIN_GREEN &&
     s.arrivals === s.fixedServed + s.fixedQueue && s.arrivals === s.adaptiveServed + s.adaptiveQueue &&
-    s.adaptiveQueue === s.nsQueue + s.ewQueue &&
+    s.adaptiveQueue === s.nsQueue + s.ewQueue && s.fixedQueue === s.fixedNsQueue + s.fixedEwQueue &&
     [s.fixedDelay,s.adaptiveDelay,s.inferenceMs].every(v => Number.isFinite(v) && v >= 0) &&
-    ['NS','EW','ALL_RED'].includes(s.phase) && ['forecast','fixed-fallback'].includes(s.controller) &&
+    ['NS','EW','ALL_RED'].includes(s.phase) && ['NS','EW','ALL_RED'].includes(s.fixedPhase) && ['forecast','fixed-fallback'].includes(s.controller) &&
     ['persistence','fedavg'].includes(s.model) && REASONS.includes(s.reason) &&
-    typeof s.sensorHealthy === 'boolean' && typeof s.alert === 'boolean';
+    typeof s.sensorHealthy === 'boolean' && typeof s.alert === 'boolean' &&
+    [s.nsObserved,s.ewObserved,s.nsForecast,s.ewForecast,s.forecastError].every(v=>v===null||(typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=60)) &&
+    (s.nsObserved===null)===(s.ewObserved===null) && (s.nsForecast===null)===(s.ewForecast===null) &&
+    s.sensorSamples<=s.tick*2 && s.trainingRows===18*2*34 && s.heldOutRows===6*2*34;
 }
 export class CivicEdge {
   readonly fixed = fresh();
@@ -143,6 +151,9 @@ export class CivicEdge {
   private model: Summary['model'] = 'persistence';
   private planModel: Summary['model'] = 'persistence';
   private lastPrediction: number[] | null = null;
+  private lastObservation: [number, number] | null = null;
+  private forecastError: number | null = null;
+  private sensorSamples = 0;
   private inferenceMs = 0;
   private reason = REASONS[0];
   private controller: Summary['controller'] = 'fixed-fallback';
@@ -168,7 +179,11 @@ export class CivicEdge {
       if (t % CYCLE === 0) {
         if (t > 0 && this.sensorHealthy) {
           const observed: [number, number] = [this.observed[0] / CYCLE, this.observed[1] / CYCLE];
-          if (this.lastPrediction) this.alert = observed.some((v, j) => Math.abs(v - this.lastPrediction![j]) > 0.13);
+          this.lastObservation = observed;
+          if (this.lastPrediction) {
+            this.forecastError = (Math.abs(observed[0]-this.lastPrediction[0])+Math.abs(observed[1]-this.lastPrediction[1]))*CYCLE/2;
+            this.alert = observed.some((v, j) => Math.abs(v - this.lastPrediction![j]) > 0.13);
+          }
           this.history.push(observed);
           this.history = this.history.slice(-2);
         }
@@ -189,7 +204,7 @@ export class CivicEdge {
       }
       const arrivals = [0,1].map(axis => this.random() < rate(this.scenario, this.scale, axis, t) ? 1 : 0);
       this.arrivals += arrivals[0] + arrivals[1];
-      if (this.sensorHealthy) { this.observed[0] += arrivals[0]; this.observed[1] += arrivals[1]; }
+      if (this.sensorHealthy) { this.observed[0] += arrivals[0]; this.observed[1] += arrivals[1]; this.sensorSamples+=2; }
       const restricted = this.scenario === 'restriction' && t >= 180;
       stepPolicy(this.fixed, arrivals, t, restricted);
       stepPolicy(this.adaptive, arrivals, t, restricted);
@@ -201,14 +216,21 @@ export class CivicEdge {
     const pos = Math.max(0,this.tick - 1) % CYCLE;
     const ns = this.adaptive.green;
     const phase = signalAt(pos, ns);
+    const fixedPhase=signalAt(pos,BASE), fixedEnd=pos<BASE?BASE:pos<BASE+ALL_RED?BASE+ALL_RED:pos<AVAILABLE+ALL_RED?AVAILABLE+ALL_RED:CYCLE;
     const end = pos < ns ? ns : pos < ns + ALL_RED ? ns + ALL_RED : pos < AVAILABLE + ALL_RED ? AVAILABLE + ALL_RED : CYCLE;
     return { id: this.id, source: 'synthetic', tick: this.tick, arrivals: this.arrivals,
       fixedQueue: this.fixed.queues[0] + this.fixed.queues[1], adaptiveQueue: this.adaptive.queues[0] + this.adaptive.queues[1],
-      nsQueue: this.adaptive.queues[0], ewQueue: this.adaptive.queues[1],
+      nsQueue: this.adaptive.queues[0], ewQueue: this.adaptive.queues[1], fixedNsQueue:this.fixed.queues[0],fixedEwQueue:this.fixed.queues[1],fixedPhase,fixedRemaining:fixedEnd-pos,
       fixedServed: this.fixed.served, adaptiveServed: this.adaptive.served,
       fixedDelay: this.fixed.queuedSeconds / Math.max(1, this.arrivals), adaptiveDelay: this.adaptive.queuedSeconds / Math.max(1, this.arrivals),
       nsGreen: ns, ewGreen: AVAILABLE - ns, phase, remaining: end - pos,
       sensorHealthy: this.sensorHealthy, controller: this.controller, reason: this.reason,
-      model: this.planModel, alert: this.sensorHealthy && this.alert, inferenceMs: this.inferenceMs };
+      model: this.planModel, alert: this.sensorHealthy && this.alert, inferenceMs: this.inferenceMs,
+      nsObserved: this.sensorHealthy && this.lastObservation ? Math.round(this.lastObservation[0]*CYCLE) : null,
+      ewObserved: this.sensorHealthy && this.lastObservation ? Math.round(this.lastObservation[1]*CYCLE) : null,
+      nsForecast: this.sensorHealthy && this.lastPrediction ? this.lastPrediction[0]*CYCLE : null,
+      ewForecast: this.sensorHealthy && this.lastPrediction ? this.lastPrediction[1]*CYCLE : null,
+      forecastError: this.sensorHealthy ? this.forecastError : null,
+      sensorSamples: this.sensorSamples, trainingRows:18*2*34, heldOutRows:6*2*34 };
   }
 }
